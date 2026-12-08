@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { AdicionarAoCarrinho } from "./adicionar-ao-carrinho";
 import { GaleriaFotos } from "./galeria-fotos";
 import type { ProdutoLoja, AparelhoDisponivelLoja } from "@/types";
+import type { EncomendaLoja } from "@/services/loja/loja-publica.service";
 
 /**
  * Junta a imagem grande + o seletor de unidade, porque a imagem
@@ -16,8 +17,9 @@ import type { ProdutoLoja, AparelhoDisponivelLoja } from "@/types";
  * coluna direita (título, badges, descrição, selos etc).
  */
 export function ProdutoPdpCliente({
-  produto, aparelhosDisponiveis: aparelhosRecebidos, pixDescontoPercentual, conteudoAntes, conteudoDepois,
+  produto, aparelhosDisponiveis: aparelhosRecebidos, pixDescontoPercentual, conteudoAntes, conteudoDepois, encomendas = [],
 }: {
+  encomendas?: EncomendaLoja[];
   produto: ProdutoLoja;
   aparelhosDisponiveis: AparelhoDisponivelLoja[];
   pixDescontoPercentual: number;
@@ -26,8 +28,11 @@ export function ProdutoPdpCliente({
 }) {
   // Mais barato primeiro: o card diz "a partir de R$ X" e a página abria
   // com a unidade mais cara já selecionada (ex.: 2.950 em vez de 2.599).
+  // Fase 278: o que está NA LOJA (pronta entrega) vem antes do que está no fornecedor.
   const aparelhosDisponiveis = [...aparelhosRecebidos].sort(
-    (a, b) => (a.preco_venda ?? Number.POSITIVE_INFINITY) - (b.preco_venda ?? Number.POSITIVE_INFINITY)
+    (a, b) =>
+      Number(Boolean(b.na_loja)) - Number(Boolean(a.na_loja)) ||
+      (a.preco_venda ?? Number.POSITIVE_INFINITY) - (b.preco_venda ?? Number.POSITIVE_INFINITY)
   );
   const fotosIniciais = aparelhosDisponiveis[0]?.fotos?.length ? aparelhosDisponiveis[0].fotos : produto.fotos;
   const [fotosAtuais, setFotosAtuais] = useState<string[]>(fotosIniciais ?? []);
@@ -51,6 +56,7 @@ export function ProdutoPdpCliente({
           aparelhosDisponiveis={aparelhosDisponiveis}
           pixDescontoPercentual={pixDescontoPercentual}
           onAparelhoChange={handleAparelhoChange}
+          encomendas={encomendas}
         />
         {conteudoDepois}
       </div>

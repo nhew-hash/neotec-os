@@ -23,7 +23,10 @@ export interface ItemExtraido {
   garantia: string | null;
   quantidade: number;
   tags: string[];
-  fornecedor: Fornecedor;
+  /** Identidade do fornecedor (escopo de substituição). Goat/Realeza ou
+   * qualquer fornecedor novo cadastrado na fonte — o parser usado é o
+   * `formato_lista` da fonte, não este nome. */
+  fornecedor: Fornecedor | (string & {});
   tipoLista: TipoLista;
   precoFornecedor: number;
   linhaOrigem: string;

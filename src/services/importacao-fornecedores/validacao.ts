@@ -1,3 +1,4 @@
+import { BATERIA_MINIMA_IMPORTACAO } from "@/utils/bateria";
 import type { ItemDescartado, ItemExtraido, ResultadoParser } from "./tipos";
 
 /**
@@ -100,7 +101,7 @@ export function validarItens(resultadoParser: ResultadoParser): ResultadoValidac
         });
         continue;
       }
-      if (item.bateriaPct < 80) {
+      if (item.bateriaPct < BATERIA_MINIMA_IMPORTACAO) {
         descartados.push({
           linhaOrigem: item.linhaOrigem,
           descricao: `${item.modeloCanonico} ${item.cor}`,

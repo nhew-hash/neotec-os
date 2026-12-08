@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ShoppingBag, MapPin, Truck, BatteryFull, ShieldCheck } from "lucide-react";
+import { Check, ShoppingBag, MapPin, Truck, BatteryFull, ShieldCheck, PackageSearch } from "lucide-react";
 import { useCarrinho } from "./carrinho-context";
 import { formatCurrency } from "@/utils";
 import { DestaquePrecoCliente } from "./destaque-preco-cliente";
 import { BarraCompraFixa } from "./barra-compra-fixa";
 import type { ProdutoLoja, AparelhoDisponivelLoja } from "@/types";
+import type { EncomendaLoja } from "@/services/loja/loja-publica.service";
 import { Button } from "@/components/ui/button";
+import { ofereceBateriaNova, VALOR_BATERIA_NOVA, BATERIA_LIMITE_TROCA } from "@/utils/bateria";
 
 const LABEL_CONDICAO: Record<string, string> = { novo: "Novo", seminovo: "Seminovo", usado: "Usado" };
 const LABEL_PECA: Record<string, string> = { tela: "Tela", bateria: "Bateria", carcaca: "Carcaça" };
@@ -34,34 +36,78 @@ interface AdicionarAoCarrinhoProps {
    * 100% igual ao de antes.
    */
   modoComprarAgora?: boolean;
+  /**
+   * Fase 277 — seminovo SOB ENCOMENDA (chega em ~2 dias, preço base).
+   * Sem unidade disponível: vira a forma principal de comprar (antes a
+   * página ficava vazia). Com unidade: aparece como alternativa pra quem
+   * quer outra memória/cor.
+   */
+  encomendas?: EncomendaLoja[];
 }
 
-export function AdicionarAoCarrinho({ produto, aparelhosDisponiveis, pixDescontoPercentual = 0, onAparelhoChange, modoComprarAgora = false }: AdicionarAoCarrinhoProps) {
+function rotuloEncomenda(e: EncomendaLoja): string {
+  return e.armazenamento_gb ? `${e.armazenamento_gb >= 1024 ? `${e.armazenamento_gb / 1024}TB` : `${e.armazenamento_gb}GB`}` : "Memória a combinar";
+}
+
+export function AdicionarAoCarrinho({ produto, aparelhosDisponiveis, pixDescontoPercentual = 0, onAparelhoChange, modoComprarAgora = false, encomendas = [] }: AdicionarAoCarrinhoProps) {
   const router = useRouter();
   const { adicionar } = useCarrinho();
   const [aparelhoSelecionadoId, setAparelhoSelecionadoId] = useState<string | null>(aparelhosDisponiveis[0]?.id ?? null);
   const [adicionado, setAdicionado] = useState(false);
+  const [bateriaNova, setBateriaNova] = useState(false);
+  const [encomendaId, setEncomendaId] = useState<string | null>(encomendas[0]?.id ?? null);
+  const [encomendado, setEncomendado] = useState(false);
 
   function handleSelecionarAparelho(id: string) {
     setAparelhoSelecionadoId(id);
+    setBateriaNova(false);
     onAparelhoChange?.(id);
   }
 
   const temVariantes = aparelhosDisponiveis.length > 0;
   const aparelhoSelecionado = aparelhosDisponiveis.find((a) => a.id === aparelhoSelecionadoId);
-  const precoExibido = temVariantes ? aparelhoSelecionado?.preco_venda ?? produto.preco_venda : produto.preco_venda;
+  // Bateria abaixo de 78%: o cliente escolhe levar como está ou com
+  // bateria nova (100%) por +R$150 — regra em `utils/bateria.ts`.
+  const podeTrocarBateria = !!aparelhoSelecionado && aparelhoSelecionado.preco_venda != null && ofereceBateriaNova(aparelhoSelecionado.bateria, aparelhoSelecionado.condicao);
+  const acrescimoBateria = podeTrocarBateria && bateriaNova ? VALOR_BATERIA_NOVA : 0;
+  const encomendaSelecionada = encomendas.find((e) => e.id === encomendaId) ?? encomendas[0] ?? null;
+  // Sem unidade e com encomenda: a compra é a encomenda (o preço do
+  // produto, nesse caso, já é o preço base da encomenda — ver Fase 277).
+  const soEncomenda = !temVariantes && !!encomendaSelecionada;
+  const precoBase = temVariantes ? aparelhoSelecionado?.preco_venda ?? produto.preco_venda : soEncomenda ? encomendaSelecionada.preco_base : produto.preco_venda;
+  const precoExibido = precoBase != null ? precoBase + acrescimoBateria : precoBase;
   // Sem preço não se vende: antes o botão aparecia e o item ia para o
   // carrinho valendo R$ 0 (ex.: iPhone 15 Plus sem unidade nem preço).
   const disponivel = precoExibido != null && precoExibido > 0;
 
+  function adicionarEncomenda(e: EncomendaLoja) {
+    adicionar({
+      tipo: "produto",
+      id: produto.id,
+      nome: `${produto.nome} ${rotuloEncomenda(e)} seminovo — sob encomenda (${e.prazo_dias} dias)`,
+      detalhe: `Sob encomenda · chega em até ${e.prazo_dias} dias · cor a combinar`,
+      valor: e.preco_base,
+      foto: produto.fotos?.[0] ?? null,
+    });
+  }
+
+  function handleEncomendarAlternativa() {
+    if (!encomendaSelecionada) return;
+    adicionarEncomenda(encomendaSelecionada);
+    setEncomendado(true);
+    setTimeout(() => setEncomendado(false), 2000);
+  }
+
   function handleAdicionar() {
-    if (temVariantes && aparelhoSelecionado) {
+    if (soEncomenda) {
+      adicionarEncomenda(encomendaSelecionada);
+    } else if (temVariantes && aparelhoSelecionado) {
       adicionar({
         tipo: "aparelho",
         id: aparelhoSelecionado.id,
-        nome: produto.nome,
-        detalhe: [aparelhoSelecionado.memoria, aparelhoSelecionado.cor, LABEL_CONDICAO[aparelhoSelecionado.condicao]].filter(Boolean).join(" · "),
-        valor: aparelhoSelecionado.preco_venda ?? 0,
+        nome: acrescimoBateria ? `${produto.nome} (com bateria nova 100%)` : produto.nome,
+        detalhe: [aparelhoSelecionado.memoria, aparelhoSelecionado.cor, LABEL_CONDICAO[aparelhoSelecionado.condicao], acrescimoBateria ? "Bateria nova 100%" : null].filter(Boolean).join(" · "),
+        valor: (aparelhoSelecionado.preco_venda ?? 0) + acrescimoBateria,
         foto: produto.fotos?.[0] ?? null,
       });
     } else {
@@ -86,10 +132,33 @@ export function AdicionarAoCarrinho({ produto, aparelhosDisponiveis, pixDesconto
         </div>
       )}
 
-      {disponivel && (
+      {disponivel && !soEncomenda && (
         <span className="flex w-fit items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">
           🏪 Retire agora na loja
         </span>
+      )}
+
+      {soEncomenda && (
+        <div className="flex flex-col gap-2">
+          <span className="flex w-fit items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            <PackageSearch className="h-3.5 w-3.5" />Sob encomenda · chega em até {encomendaSelecionada.prazo_dias} dias
+          </span>
+          {encomendas.length > 1 && (
+            <div className="flex flex-wrap gap-2">
+              {encomendas.map((e) => (
+                <Button
+                  key={e.id} type="button" variant="outline" size="sm" onClick={() => setEncomendaId(e.id)}
+                  className={encomendaSelecionada.id === e.id ? "border-primary bg-primary/5" : undefined}
+                >
+                  {rotuloEncomenda(e)} · {formatCurrency(e.preco_base)}
+                </Button>
+              ))}
+            </div>
+          )}
+          <p className="text-xs text-muted-foreground">
+            Seminovo revisado, {rotuloEncomenda(encomendaSelecionada)}. Sem unidade na loja agora: a gente busca pra você e entrega em mãos ou você retira. Cor e saúde da bateria a gente confirma pelo WhatsApp antes; preço a partir de {formatCurrency(encomendaSelecionada.preco_base)}.
+          </p>
+        </div>
       )}
 
       {temVariantes && (
@@ -106,6 +175,7 @@ export function AdicionarAoCarrinho({ produto, aparelhosDisponiveis, pixDesconto
               >
                 <div className="flex flex-col gap-0.5">
                   <span className="text-sm text-foreground">{[a.memoria, a.cor, LABEL_CONDICAO[a.condicao]].filter(Boolean).join(" · ")}</span>
+                  {a.na_loja && <span className="w-fit rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success-text">Na loja · pronta entrega</span>}
                   {a.condicao !== "novo" && a.bateria != null && (
                     <span className={`flex items-center gap-1 text-xs font-medium ${corBateria(a.bateria)}`}>
                       <BatteryFull className="h-3.5 w-3.5" />Saúde da bateria: {a.bateria}%
@@ -122,6 +192,41 @@ export function AdicionarAoCarrinho({ produto, aparelhosDisponiveis, pixDesconto
               </Button>
             ))}
           </div>
+        </div>
+      )}
+
+      {podeTrocarBateria && aparelhoSelecionado && (
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Bateria</span>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button
+              type="button" variant="outline" onClick={() => setBateriaNova(false)}
+              className={`h-auto flex-col items-start gap-0.5 rounded-xl p-3 text-left font-normal ${!bateriaNova ? "border-primary bg-primary/5 hover:bg-primary/5" : "border-black/[0.08]"}`}
+            >
+              <span className="text-sm text-foreground">Como está ({aparelhoSelecionado.bateria}%)</span>
+              <span className="text-xs text-muted-foreground">Preço normal</span>
+            </Button>
+            <Button
+              type="button" variant="outline" onClick={() => setBateriaNova(true)}
+              className={`h-auto flex-col items-start gap-0.5 rounded-xl p-3 text-left font-normal ${bateriaNova ? "border-primary bg-primary/5 hover:bg-primary/5" : "border-black/[0.08]"}`}
+            >
+              <span className="flex items-center gap-1 text-sm text-foreground"><BatteryFull className="h-3.5 w-3.5 text-success-text" />Bateria nova 100%</span>
+              <span className="text-xs text-muted-foreground">+ {formatCurrency(VALOR_BATERIA_NOVA)} · trocamos antes de entregar</span>
+            </Button>
+          </div>
+          <p className="text-xs text-muted-foreground">Bateria abaixo de {BATERIA_LIMITE_TROCA}%: você escolhe se leva assim ou com bateria nova.</p>
+        </div>
+      )}
+
+      {temVariantes && encomendaSelecionada && (
+        <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border p-3">
+          <p className="text-xs text-muted-foreground">
+            Não achou a memória ou a cor? <span className="font-medium text-foreground">Sob encomenda em até {encomendaSelecionada.prazo_dias} dias</span>, a partir de {formatCurrency(encomendaSelecionada.preco_base)} ({rotuloEncomenda(encomendaSelecionada)}).
+          </p>
+          <Button type="button" variant="outline" size="sm" className="w-fit" onClick={handleEncomendarAlternativa}>
+            {encomendado ? <Check className="h-3.5 w-3.5" /> : <PackageSearch className="h-3.5 w-3.5" />}
+            {encomendado ? "Encomenda no carrinho" : "Encomendar"}
+          </Button>
         </div>
       )}
 
@@ -144,7 +249,7 @@ export function AdicionarAoCarrinho({ produto, aparelhosDisponiveis, pixDesconto
           className="shadow-lg shadow-primary/20 hover:opacity-90 hover:bg-primary"
         >
           {modoComprarAgora ? <ShoppingBag className="h-4 w-4" /> : adicionado ? <Check className="h-4 w-4" /> : <ShoppingBag className="h-4 w-4" />}
-          {modoComprarAgora ? "Comprar agora" : adicionado ? "Adicionado!" : "Adicionar ao carrinho"}
+          {modoComprarAgora ? "Comprar agora" : adicionado ? "Adicionado!" : soEncomenda ? "Reservar encomenda" : "Adicionar ao carrinho"}
         </Button>
         </BarraCompraFixa>
       )}

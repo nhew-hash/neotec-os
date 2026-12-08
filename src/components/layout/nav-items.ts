@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  PackageSearch,
   Home,
   BarChart3,
   Users,
@@ -93,6 +94,7 @@ export const navSecundaria: SidebarNavGroup[] = [
     items: [
       { label: "Central de Cadastro (IA)", href: "/estoque/central-fornecedor", icon: Sparkles, cargos: COMERCIAL },
       { label: "Importação automática", href: "/estoque/importacao-fornecedores", icon: Bot, cargos: GESTAO, descricao: "Listas de fornecedores via WhatsApp" },
+      { label: "Sob encomenda", href: "/estoque/encomenda", icon: PackageSearch, cargos: GESTAO, descricao: "Seminovos que chegam em 2 dias" },
       { label: "Banco de imagens", href: "/estoque/banco-imagens", icon: Images, cargos: COMERCIAL },
       { label: "Catálogo de fotos", href: "/catalogo-fotos", icon: Camera, cargos: COMERCIAL, descricao: "Fotos enviadas no chat e pela IA" },
     ],

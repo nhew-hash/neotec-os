@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import type { EncomendaLoja } from "@/services/loja/loja-publica.service";
 import { GaleriaFotos } from "../galeria-fotos";
 import { AdicionarAoCarrinho } from "../adicionar-ao-carrinho";
 import type { ProdutoLoja, AparelhoDisponivelLoja } from "@/types";
@@ -14,10 +15,11 @@ import type { ProdutoLoja, AparelhoDisponivelLoja } from "@/types";
  * PDP normal — sem duplicar `AdicionarAoCarrinho`/`GaleriaFotos`.
  */
 export function ProdutoQuenteCliente({
-  produto, aparelhosDisponiveis, pixDescontoPercentual, headline, subtitulo, badges, aviso,
+  produto, aparelhosDisponiveis, encomendas = [], pixDescontoPercentual, headline, subtitulo, badges, aviso,
 }: {
   produto: ProdutoLoja;
   aparelhosDisponiveis: AparelhoDisponivelLoja[];
+  encomendas?: EncomendaLoja[];
   pixDescontoPercentual: number;
   headline: string;
   subtitulo: string | null;
@@ -51,6 +53,7 @@ export function ProdutoQuenteCliente({
         <AdicionarAoCarrinho
           produto={produto}
           aparelhosDisponiveis={aparelhosDisponiveis}
+          encomendas={encomendas}
           pixDescontoPercentual={pixDescontoPercentual}
           onAparelhoChange={handleAparelhoChange}
           modoComprarAgora

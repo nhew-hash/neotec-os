@@ -4,6 +4,28 @@ Todas as mudancas relevantes do projeto, por fase de desenvolvimento.
 
 # Changelog - Neotec OS
 
+## [Fase 275-277] - Lucro, estoque por fornecedor, bateria e sob encomenda
+
+- **Listas que não entravam**: linhas da Realeza com "R$", travessão ou "mm"
+  eram descartadas como comentário (sumiram Apple Watch e parte dos 17 Pro
+  Max). Apple Watch agora separa SE 2/SE 3 e tamanho. Na Bridge, mensagens
+  temporárias/editadas da comunidade passam a ser lidas (precisa do deploy da
+  Bridge).
+- **Regra de lucro** (`fase275`): iPhone de lista até R$3.000 de custo +R$350,
+  acima +R$450; perfumes +R$230. Vale a partir da próxima lista de cada
+  fornecedor.
+- **Estoque por fonte** (`fase276`): cada grupo de fornecedor tem "estoque
+  padrão" (Realeza = UDI) usado quando a lista não diz a cidade. Fornecedor
+  novo: escolher "Outro fornecedor", dar o nome e dizer se a lista é no
+  estilo Goat ou Realeza.
+- **Bateria**: seminovo abaixo de 80% não é mais descartado. Abaixo de 78% o
+  site oferece "como está" ou "bateria nova 100% +R$150" (também nas unidades
+  da loja); o catálogo interno mostra o preço com bateria nova.
+- **Sob encomenda** (`fase277`): iPhones 11 a 17 Pro Max com preço base e
+  prazo de 2 dias. Sem unidade, o modelo continua no site e o cliente reserva
+  a encomenda; com unidade, aparece "Não achou a memória ou a cor?". Ajuste em
+  Catálogo e cadastro → Sob encomenda.
+
 ## [Fase 273/274] - Modelo no cadastro, 18x, site sem checkout, troca e etiquetas do WhatsApp
 
 - **Adicionar aparelho**: o campo "Modelo" virou busca por digitação (só

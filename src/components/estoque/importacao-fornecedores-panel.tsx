@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,22 +21,43 @@ const NOMES_TIPO_LISTA: Record<string, string> = {
   audio_extras: "JBL/extras",
 };
 
+const FORNECEDORES_CONHECIDOS = ["goat", "realeza"];
+
 function LinhaFonte({ fonte }: { fonte: FonteImportacao }) {
-  const [fornecedor, setFornecedor] = useState(fonte.fornecedor);
+  const conhecidoInicial = fonte.fornecedor === "desconhecido" || FORNECEDORES_CONHECIDOS.includes(fonte.fornecedor);
+  const [fornecedor, setFornecedor] = useState(conhecidoInicial ? fonte.fornecedor : "outro");
+  const [nomeOutro, setNomeOutro] = useState(conhecidoInicial ? "" : fonte.fornecedor);
+  const [formato, setFormato] = useState(fonte.formato_lista ?? "");
+  const [estoque, setEstoque] = useState(fonte.estoque_padrao ?? "");
   const [ativo, setAtivo] = useState(fonte.ativo);
   const [pending, startTransition] = useTransition();
   const [salvo, setSalvo] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
 
   const ehRascunho = fonte.fornecedor === "desconhecido";
-  const mudou = fornecedor !== fonte.fornecedor || ativo !== fonte.ativo;
+  const ehOutro = fornecedor === "outro";
+  const fornecedorFinal = ehOutro ? nomeOutro.trim().toLowerCase().replace(/\s+/g, "_") : fornecedor;
+  const formatoFinal = ehOutro ? formato : "";
+  const mudou =
+    fornecedorFinal !== fonte.fornecedor ||
+    ativo !== fonte.ativo ||
+    (formatoFinal || null) !== (fonte.formato_lista ?? null) ||
+    (estoque.trim().toUpperCase() || null) !== (fonte.estoque_padrao ?? null);
+  const incompleto = ehOutro && (!fornecedorFinal || !formato);
 
   function salvar() {
+    setErro(null);
     startTransition(async () => {
-      const resultado = await atualizarFonteAction(fonte.id, { fornecedor, ativo });
+      const resultado = await atualizarFonteAction(fonte.id, {
+        fornecedor: fornecedorFinal,
+        ativo,
+        formatoLista: formatoFinal || null,
+        estoquePadrao: estoque.trim().toUpperCase() || null,
+      });
       if (resultado.success) {
         setSalvo(true);
         setTimeout(() => setSalvo(false), 2000);
-      }
+      } else setErro(resultado.error);
     });
   }
 
@@ -47,22 +69,47 @@ function LinhaFonte({ fonte }: { fonte: FonteImportacao }) {
         {ehRascunho && <Badge variant="outline" className="mt-1">Novo grupo visto — ainda não configurado</Badge>}
       </TableCell>
       <TableCell>
-        <Select value={fornecedor} onValueChange={setFornecedor}>
-          <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="desconhecido">— escolher —</SelectItem>
-            <SelectItem value="goat">Goat</SelectItem>
-            <SelectItem value="realeza">Realeza</SelectItem>
-          </SelectContent>
-        </Select>
+        <div className="space-y-2">
+          <Select value={fornecedor} onValueChange={setFornecedor}>
+            <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="desconhecido">— escolher —</SelectItem>
+              <SelectItem value="goat">Goat</SelectItem>
+              <SelectItem value="realeza">Realeza</SelectItem>
+              <SelectItem value="outro">Outro fornecedor…</SelectItem>
+            </SelectContent>
+          </Select>
+          {ehOutro && (
+            <>
+              <Input className="w-40" placeholder="Nome do fornecedor" value={nomeOutro} onChange={(e) => setNomeOutro(e.target.value)} />
+              <Select value={formato} onValueChange={setFormato}>
+                <SelectTrigger className="w-40"><SelectValue placeholder="Lista parecida com…" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="goat">Lista no estilo Goat</SelectItem>
+                  <SelectItem value="realeza">Lista no estilo Realeza</SelectItem>
+                </SelectContent>
+              </Select>
+            </>
+          )}
+        </div>
+      </TableCell>
+      <TableCell>
+        <Input
+          className="w-28 uppercase"
+          placeholder="ex: UDI"
+          value={estoque}
+          onChange={(e) => setEstoque(e.target.value)}
+          title="Onde ficam os aparelhos desta lista quando ela não diz (ex: UDI). Se a lista disser a cidade, vale a da lista."
+        />
       </TableCell>
       <TableCell>
         <Checkbox checked={ativo} onCheckedChange={(v) => setAtivo(v === true)} disabled={fornecedor === "desconhecido"} />
       </TableCell>
       <TableCell>
-        <Button size="sm" variant={mudou ? "default" : "outline"} disabled={!mudou || pending} onClick={salvar}>
+        <Button size="sm" variant={mudou ? "default" : "outline"} disabled={!mudou || pending || incompleto} onClick={salvar}>
           {salvo ? "Salvo ✓" : pending ? "Salvando..." : "Salvar"}
         </Button>
+        {erro && <p className="mt-1 text-xs text-danger">{erro}</p>}
       </TableCell>
     </TableRow>
   );
@@ -165,6 +212,7 @@ export function ImportacaoFornecedoresPanel({
                 <TableRow>
                   <TableHead>Grupo</TableHead>
                   <TableHead>Fornecedor</TableHead>
+                  <TableHead>Estoque padrão</TableHead>
                   <TableHead>Ativo</TableHead>
                   <TableHead />
                 </TableRow>

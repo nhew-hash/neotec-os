@@ -48,11 +48,13 @@ describe("parseRealezaAppleSeminovos", () => {
     expect(r.itens[0].tags).toContain("atencao");
   });
 
-  it("descarta unidade com bateria < 80% (motivo bateria_baixa)", () => {
+  it("bateria 72% agora entra (site oferece bateria nova); só número absurdo é descartado", () => {
     const r = parseRealezaAppleSeminovos("📲14 128G 72% ⚫️1699,0");
-    expect(r.itens).toHaveLength(0);
-    expect(r.descartados).toHaveLength(1);
-    expect(r.descartados[0].motivo).toBe("bateria_baixa");
+    expect(r.itens).toHaveLength(1);
+    expect(r.itens[0].bateriaPct).toBe(72);
+    const absurdo = parseRealezaAppleSeminovos("📲14 128G 12% ⚫️1699,0");
+    expect(absurdo.itens).toHaveLength(0);
+    expect(absurdo.descartados[0].motivo).toBe("bateria_baixa");
   });
 
   it("captura observação livre no meio da linha sem descartar (tela com um trincadinho)", () => {
@@ -100,13 +102,14 @@ describe("parseRealezaAppleSeminovos", () => {
       expect(item.categoriaSlug).toBe("smartphones_iphone");
       expect(item.marca).toBe("Apple");
       expect(item.bateriaPct).not.toBeNull();
-      expect(item.bateriaPct as number).toBeGreaterThanOrEqual(80);
+      expect(item.bateriaPct as number).toBeGreaterThanOrEqual(50);
       expect(item.precoFornecedor).toBeGreaterThan(0);
       expect(item.garantia).toBe("30 dias");
     }
-    // as duas unidades de 79% (marcadas com 🧨🧨) devem ter sido descartadas por bateria baixa
-    expect(r.descartados.some((d) => d.motivo === "bateria_baixa" && d.detalhe === "79%")).toBe(true);
-    expect(r.descartados.some((d) => d.motivo === "bateria_baixa" && d.detalhe === "72%")).toBe(true);
+    // 79% e 72% agora entram (regra nova: abaixo de 78% o site oferece bateria nova)
+    expect(r.itens.some((i) => i.bateriaPct === 79)).toBe(true);
+    expect(r.itens.some((i) => i.bateriaPct === 72)).toBe(true);
+    expect(r.descartados.some((d) => d.motivo === "bateria_baixa")).toBe(false);
   });
 });
 

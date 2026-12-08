@@ -23,6 +23,8 @@ export interface ItemCatalogo {
   linkLoja: string | null;
   /** Quantidade em estoque (produto e lacrado); aparelho é sempre 1 unidade. */
   quantidade: number;
+  /** Aparelho que está fisicamente na loja (não no fornecedor): aparece primeiro. */
+  naLoja?: boolean;
 }
 
 export const GRUPOS_CATALOGO = [
@@ -73,8 +75,10 @@ export function filtrarCatalogo(itens: ItemCatalogo[], f: { texto?: string; grup
     const colado = palheiro.replace(/[^a-z0-9]/g, "");
     return termos.every((t) => palheiro.includes(t) || colado.includes(t));
   });
-  if (f.ordem === "menor_preco") lista = [...lista].sort((a, b) => a.preco - b.preco);
-  else if (f.ordem === "maior_preco") lista = [...lista].sort((a, b) => b.preco - a.preco);
+  // Em qualquer ordem, o que está na loja fica no topo.
+  const lojaPrimeiro = (a: ItemCatalogo, b: ItemCatalogo) => Number(Boolean(b.naLoja)) - Number(Boolean(a.naLoja));
+  if (f.ordem === "menor_preco") lista = [...lista].sort((a, b) => lojaPrimeiro(a, b) || a.preco - b.preco);
+  else if (f.ordem === "maior_preco") lista = [...lista].sort((a, b) => lojaPrimeiro(a, b) || b.preco - a.preco);
   return lista;
 }
 

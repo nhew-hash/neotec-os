@@ -1,3 +1,4 @@
+import { BATERIA_MINIMA_IMPORTACAO } from "@/utils/bateria";
 import { resolverModeloCanonico } from "./modelo-catalogo";
 import { resolverCorEmoji, extrairEmojisDeCor, deduplicarEmojis } from "./emoji-cores";
 import { extrairArmazenamentoRam, normalizarCidade } from "./normalizacao";
@@ -174,8 +175,9 @@ export function parseGoat(textoOriginal: string): ResultadoParser {
         continue;
       }
 
-      // Regra 2: seminovo com bateria < 80% descartado.
-      if (condicao === "Seminovo" && bateriaPct !== null && bateriaPct < 80) {
+      // Regra 2: abaixo de 78% o site oferece bateria nova (+R$150); só
+      // descarta número de bateria absurdo (provável erro de leitura).
+      if (condicao === "Seminovo" && bateriaPct !== null && bateriaPct < BATERIA_MINIMA_IMPORTACAO) {
         descartados.push({
           linhaOrigem: item.linhaOrigem,
           descricao: `${resolvido.canonico} ${cor} ${bateriaPct}%`,

@@ -67,7 +67,7 @@ export async function criarAparelhoAction(formData: FormData): Promise<ActionRes
   if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos" };
 
   try {
-    await criarAparelho(parsed.data);
+    await criarAparelho({ ...parsed.data, disponivelParaVenda: true });
     revalidatePath("/estoque");
     return { success: true, data: undefined };
   } catch (err) {

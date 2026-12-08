@@ -849,6 +849,8 @@ export interface AparelhoDisponivelLoja {
   pecas_substituidas: string[];
   observacoes: string | null;
   fotos: string[];
+  /** Fase 278 — está na loja (pronta entrega), não no fornecedor. */
+  na_loja?: boolean;
 }
 
 export type StatusPedidoLoja = "novo" | "em_atendimento" | "concluido" | "cancelado";

@@ -159,7 +159,13 @@ function processarBloco(linhasBrutas: string[], itens: ItemExtraido[], descartad
   const ehCpo = /\bcpo\b/i.test(textoBlocoCompleto);
 
   const linhaModelo = linhas[0];
-  const resolvido = resolverModeloCanonico(linhaModelo);
+  const resolvido = { ...resolverModeloCanonico(linhaModelo) };
+  // Apple Watch: o tamanho muda o preço (40mm ≠ 44mm). Vai no nome do modelo
+  // para cada tamanho ser um item próprio no site (antes colidiam e o
+  // validador descartava os dois como "ambíguo").
+  const tamanhoMatch = linhaModelo.match(/(\d{2})\s*mm\b/i);
+  const tamanhoMm = resolvido.categoriaSlug === "smartwatches_apple_watch" && tamanhoMatch ? Number(tamanhoMatch[1]) : null;
+  if (tamanhoMm) resolvido.canonico = `${resolvido.canonico} ${tamanhoMm}mm`;
   const { armazenamentoGb, ramGb, possivelTypo } = extrairArmazenamentoRam(linhaModelo);
 
   const precosDoModelo = encontrarPrecos(linhaModelo);
@@ -268,7 +274,7 @@ function processarBloco(linhasBrutas: string[], itens: ItemExtraido[], descartad
       ramPossivelTypo: possivelTypo,
       conectividade: null,
       nfc: false,
-      tamanhoMm: null,
+      tamanhoMm,
       gpsCellular: null,
       cor,
       corBase,
@@ -328,6 +334,10 @@ function extrairComentarioResidual(linha: string): string | null {
   for (const p of encontrarPrecos(limpo)) {
     limpo = limpo.slice(0, p.index) + " " + limpo.slice(p.fim);
   }
+  // "R$" que sobra colado depois de tirar o número ("256GB 🔵R$ 7999" virava
+  // "GBR$"), travessão antes do preço ("44mm ⚫️ — R$ 1.780") e tamanho em mm
+  // do Apple Watch não são comentário: antes descartavam a linha inteira.
+  limpo = limpo.replace(/R\$/gi, " ").replace(/[—–]/g, " ").replace(/\d*\s*mm\b/gi, " ").replace(/(\d)\s*gb/gi, "$1 ");
   limpo = limpo.replace(/[()*.:\-]/g, " ");
   for (const chaveCor of Object.keys(COR_ESCRITA_MAP)) {
     limpo = limpo.replace(new RegExp(`\\b${chaveCor}\\b`, "gi"), " ");

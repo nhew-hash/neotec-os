@@ -4,7 +4,7 @@ import { bridgeAutenticado } from "@/services/whatsapp/providers/bridge-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { processarMensagemFornecedor } from "@/services/importacao-fornecedores/orquestrador";
 import { aplicarListaFornecedor } from "@/services/importacao-fornecedores/aplicacao.service";
-import { montarResumoWhatsApp } from "@/services/importacao-fornecedores/resumo";
+import { montarResumoWhatsApp, nomeFornecedor } from "@/services/importacao-fornecedores/resumo";
 import { WhatsAppWebProvider } from "@/services/whatsapp/providers/whatsapp-web.provider";
 import { paraFormatoInternacionalBR } from "@/utils/telefone";
 import type { Fornecedor } from "@/services/importacao-fornecedores/classificador";
@@ -21,7 +21,14 @@ interface CorpoMensagemGrupo {
   encaminhada: boolean;
 }
 
-const FORNECEDORES_VALIDOS: Fornecedor[] = ["goat", "realeza"];
+/** Formatos de lista que o sistema sabe ler. Fornecedor novo escolhe um deles em `import_fontes.formato_lista`. */
+const FORMATOS_VALIDOS: Fornecedor[] = ["goat", "realeza"];
+
+/** Parser usado pra esta fonte: `formato_lista` se configurado, senão o próprio nome (Goat/Realeza). */
+function formatoDaFonte(fonte: { fornecedor: string; formato_lista?: string | null }): Fornecedor | null {
+  const formato = (fonte.formato_lista || fonte.fornecedor) as Fornecedor;
+  return FORMATOS_VALIDOS.includes(formato) ? formato : null;
+}
 
 /** WhatsApp do dono que recebe o resumo de cada lista (configurável por env). */
 const NUMERO_NOTIFICACAO = process.env.IMPORTACAO_NOTIFICAR_WHATSAPP || "34933001898";
@@ -60,7 +67,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, ignorado: "grupo_nao_configurado" });
     }
 
-    if (!fonte.ativo || !FORNECEDORES_VALIDOS.includes(fonte.fornecedor as Fornecedor)) {
+    const formato = formatoDaFonte(fonte);
+    if (!fonte.ativo || fonte.fornecedor === "desconhecido" || !formato) {
       return NextResponse.json({ ok: true, ignorado: "fonte_inativa" });
     }
 
@@ -86,8 +94,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, ignorado: "ja_processada" });
     }
 
-    const fornecedor = fonte.fornecedor as Fornecedor;
-    const processado = processarMensagemFornecedor(body.conteudo, fornecedor);
+    const fornecedor: string = fonte.fornecedor;
+    const processado = processarMensagemFornecedor(body.conteudo, formato);
 
     // Marca como processada só DEPOIS de aplicar com sucesso (ver mais
     // abaixo) — se marcasse aqui e `aplicarListaFornecedor` explodisse no
@@ -107,7 +115,7 @@ export async function POST(request: NextRequest) {
       // era marcada como processada em silêncio: a lista "sumia" (foi o que
       // aconteceu com a lista de Mac/AirPods da Realeza). Agora fica no
       // histórico de importações e o dono é avisado no WhatsApp pessoal.
-      const aviso = `⚠️ ${fornecedor === "goat" ? "Goat" : "Realeza"} — recebi uma lista que NÃO consegui identificar, então NADA foi cadastrado.\n${processado.motivoIncerteza ?? ""}\nConfira em Estoque → Importação automática (histórico).`;
+      const aviso = `⚠️ ${nomeFornecedor(fornecedor)} — recebi uma lista que NÃO consegui identificar, então NADA foi cadastrado.\n${processado.motivoIncerteza ?? ""}\nConfira em Estoque → Importação automática (histórico).`;
       await admin.from("import_execucoes").insert({
         fonte_id: fonte.id,
         fornecedor,
@@ -131,13 +139,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, classificacao: processado.classificacao });
     }
 
-    const { itens: itensValidos, descartados } = processado.resultado;
+    // O parser marca o item com o FORMATO (goat/realeza); aqui vira o
+    // fornecedor de verdade da fonte (escopo de substituição próprio) e,
+    // quando a lista não diz onde está o aparelho (Realeza não diz, Goat
+    // diz "UDI"/"ARI"...), assume o estoque padrão cadastrado na fonte.
+    const estoquePadrao: string | null = fonte.estoque_padrao?.trim() || null;
+    const itensValidos = processado.resultado.itens.map((item) => ({
+      ...item,
+      fornecedor,
+      cidade: item.cidade ?? estoquePadrao,
+    }));
+    const { descartados } = processado.resultado;
     const tipoLista = processado.tipoLista;
 
     const resultadoAplicacao = await aplicarListaFornecedor(admin, fornecedor, tipoLista, itensValidos, descartados.length);
 
     const resumo = resultadoAplicacao.bloqueado
-      ? `⚠️ ${fornecedor === "goat" ? "Goat" : "Realeza"} — lista recebida mas NÃO aplicada automaticamente (travas de segurança):\n${resultadoAplicacao.motivosBloqueio.map((m) => `• ${m}`).join("\n")}\nRevise manualmente antes de aplicar.`
+      ? `⚠️ ${nomeFornecedor(fornecedor)} — lista recebida mas NÃO aplicada automaticamente (travas de segurança):\n${resultadoAplicacao.motivosBloqueio.map((m) => `• ${m}`).join("\n")}\nRevise manualmente antes de aplicar.`
       : (resultadoAplicacao.parcial
           ? `ℹ️ Lista PARCIAL (${itensValidos.length} item(ns), bem menos que a anterior): apliquei só o que ela traz e não removi nada do site.\n`
           : "") +

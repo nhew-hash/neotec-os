@@ -29,6 +29,10 @@ export const EMOJI_COR_BASE: Record<string, string> = {
   "🔴": "Vermelho",
   // Emojis de cor que o fornecedor também usa (coração/quadrado/círculo):
   // sem eles a linha inteira ficava com cor "Não informada".
+  // Usados pela Realeza na lista de Apple Watch/iPhone (dez/2026): 🌕 =
+  // dourado/estelar, 🔘 = prata. Sem eles a cor subia como "Não informada".
+  "🌕": "Amarelo/Dourado",
+  "🔘": "Branco/Prata",
   "🖤": "Preto",
   "⬛": "Preto",
   "🤍": "Branco/Prata",
