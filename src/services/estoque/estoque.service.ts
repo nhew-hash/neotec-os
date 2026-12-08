@@ -150,11 +150,19 @@ export async function criarAparelho(input: {
   investidor_id?: string;
   pecas_substituidas?: string[];
   observacoes?: string;
+  /**
+   * Cadastro pelo Estoque: com preço, já entra DISPONÍVEL e publicado no
+   * site (antes ficava em "recebido" e não aparecia em lugar nenhum — nem
+   * no catálogo, nem no site). Sem preço continua "recebido".
+   */
+  disponivelParaVenda?: boolean;
 }): Promise<Aparelho> {
   const supabase = await createClient();
+  const prontoParaVenda = Boolean(input.disponivelParaVenda && input.preco_venda && input.preco_venda > 0);
   const { data, error } = await supabase
     .from("aparelhos")
     .insert({
+      ...(prontoParaVenda ? { status: "disponivel" as const, disponivel_loja_virtual: true } : {}),
       produto_id: input.produto_id,
       imei: input.imei,
       numero_serie: input.numero_serie || null,

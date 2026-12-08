@@ -14,7 +14,7 @@ export async function listarCatalogoVenda(): Promise<ItemCatalogo[]> {
   const supabase = await createClient();
 
   const [aparelhosR, produtosR, modelosR, variantesR] = await Promise.all([
-    supabase.from("vw_aparelhos_seguro").select("id, produto_id, cor, memoria, bateria, condicao, preco_venda, preco_liquido_desejado, fotos, banco_imagens_grupo_id, observacoes").eq("status", "disponivel").gt("preco_venda", 0).limit(1000),
+    supabase.from("vw_aparelhos_seguro").select("id, produto_id, cor, memoria, bateria, condicao, preco_venda, preco_liquido_desejado, fotos, banco_imagens_grupo_id, observacoes, localizacao_estoque").eq("status", "disponivel").gt("preco_venda", 0).limit(1000),
     supabase.from("vw_produtos_seguro").select("id, nome, categoria, preco_venda, preco_liquido_desejado, fotos, banco_imagens_grupo_id, slug, visivel_loja, status").limit(2000),
     supabase.from("catalogo_lacrados_modelos").select("id, nome, marca, fotos, banco_imagens_grupo_id").eq("ativo", true),
     supabase.from("catalogo_lacrados_variantes").select("id, modelo_id, cor, armazenamento, quantidade, preco_venda, banco_imagens_grupo_id").eq("ativo", true).gt("quantidade", 0).not("preco_venda", "is", null),
@@ -44,13 +44,14 @@ export async function listarCatalogoVenda(): Promise<ItemCatalogo[]> {
     return {
       tipo: "aparelho", id: a.id, nome: p?.nome ?? "Aparelho",
       grupo: grupoDaCategoria(p?.categoria, a.condicao),
-      detalhes: detalhesDoAparelho(a),
+      detalhes: a.localizacao_estoque === "fornecedor" ? detalhesDoAparelho(a) : ["Na loja", ...detalhesDoAparelho(a)],
       preco: Number(a.preco_liquido_desejado ?? a.preco_venda),
       foto: foto(a.banco_imagens_grupo_id, a.fotos) ?? foto(p?.banco_imagens_grupo_id, p?.fotos),
       bateria: a.bateria ?? null,
       vaiParaProposta: true,
       linkLoja: p?.slug && p.visivel_loja ? `/loja/produto/${p.slug}` : null,
       quantidade: 1,
+      naLoja: a.localizacao_estoque !== "fornecedor",
     };
   });
 
@@ -89,5 +90,9 @@ export async function listarCatalogoVenda(): Promise<ItemCatalogo[]> {
     }];
   });
 
-  return [...itensAparelho, ...itensLacrado, ...itensProduto].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR") || a.preco - b.preco);
+  // Aparelho que já está NA LOJA vem primeiro (pedido do dono): é o que sai
+  // na hora; os de fornecedor vêm depois, em ordem de nome e preço.
+  return [...itensAparelho, ...itensLacrado, ...itensProduto].sort(
+    (a, b) => Number(Boolean(b.naLoja)) - Number(Boolean(a.naLoja)) || a.nome.localeCompare(b.nome, "pt-BR") || a.preco - b.preco
+  );
 }

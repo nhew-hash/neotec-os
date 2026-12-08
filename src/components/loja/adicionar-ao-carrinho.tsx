@@ -175,6 +175,7 @@ export function AdicionarAoCarrinho({ produto, aparelhosDisponiveis, pixDesconto
               >
                 <div className="flex flex-col gap-0.5">
                   <span className="text-sm text-foreground">{[a.memoria, a.cor, LABEL_CONDICAO[a.condicao]].filter(Boolean).join(" · ")}</span>
+                  {a.na_loja && <span className="w-fit rounded-full bg-success/10 px-2 py-0.5 text-[11px] font-semibold text-success-text">Na loja · pronta entrega</span>}
                   {a.condicao !== "novo" && a.bateria != null && (
                     <span className={`flex items-center gap-1 text-xs font-medium ${corBateria(a.bateria)}`}>
                       <BatteryFull className="h-3.5 w-3.5" />Saúde da bateria: {a.bateria}%

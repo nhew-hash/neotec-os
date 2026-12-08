@@ -28,8 +28,11 @@ export function ProdutoPdpCliente({
 }) {
   // Mais barato primeiro: o card diz "a partir de R$ X" e a página abria
   // com a unidade mais cara já selecionada (ex.: 2.950 em vez de 2.599).
+  // Fase 278: o que está NA LOJA (pronta entrega) vem antes do que está no fornecedor.
   const aparelhosDisponiveis = [...aparelhosRecebidos].sort(
-    (a, b) => (a.preco_venda ?? Number.POSITIVE_INFINITY) - (b.preco_venda ?? Number.POSITIVE_INFINITY)
+    (a, b) =>
+      Number(Boolean(b.na_loja)) - Number(Boolean(a.na_loja)) ||
+      (a.preco_venda ?? Number.POSITIVE_INFINITY) - (b.preco_venda ?? Number.POSITIVE_INFINITY)
   );
   const fotosIniciais = aparelhosDisponiveis[0]?.fotos?.length ? aparelhosDisponiveis[0].fotos : produto.fotos;
   const [fotosAtuais, setFotosAtuais] = useState<string[]>(fotosIniciais ?? []);
