@@ -46,6 +46,31 @@ export class WhatsAppWebProvider implements WhatsappProvider {
     }
   }
 
+  async alterarEtiquetaConversa(input: { telefone: string; jid?: string | null; etiquetaExternaId: string; acao: "adicionar" | "remover" }): Promise<{ ok: boolean; motivo?: string }> {
+    return this.postSimples("/etiqueta-conversa", { telefone: input.telefone, jid: input.jid ?? undefined, etiquetaId: input.etiquetaExternaId, acao: input.acao });
+  }
+
+  async sincronizarEtiquetas(): Promise<{ ok: boolean; motivo?: string }> {
+    return this.postSimples("/etiquetas/sincronizar", {});
+  }
+
+  private async postSimples(caminho: string, corpo: Record<string, unknown>): Promise<{ ok: boolean; motivo?: string }> {
+    try {
+      const response = await fetch(`${this.bridgeUrl}${caminho}`, {
+        method: "POST",
+        headers: this.headers,
+        body: JSON.stringify(corpo),
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (response.ok) return { ok: true };
+      const data = await response.json().catch(() => null);
+      if (response.status === 404) return { ok: false, motivo: "A Bridge ainda não tem suporte a etiquetas — atualize o serviço whatsapp-bridge" };
+      return { ok: false, motivo: data?.erro ?? `Bridge respondeu ${response.status}` };
+    } catch (err) {
+      return { ok: false, motivo: err instanceof Error ? `Bridge inacessível: ${err.message}` : "Bridge inacessível" };
+    }
+  }
+
   async enviarTexto(telefone: string, texto: string, jidDireto?: string): Promise<ResultadoEnvioWhatsapp> {
     try {
       const response = await fetch(`${this.bridgeUrl}/enviar`, {

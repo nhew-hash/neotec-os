@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ShoppingBag, Menu, X, Repeat, Sparkles, User, ChevronDown } from "lucide-react";
+import { ShoppingBag, Menu, X, Repeat, Sparkles, User, ChevronDown, Handshake } from "lucide-react";
 import { useState } from "react";
 import { CATEGORIAS_LOJA, hrefCategoria } from "./categorias";
 import { useCarrinho } from "./carrinho-context";
@@ -62,6 +62,9 @@ export function LojaHeader() {
                 <Link href="/loja/trade-in" className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-foreground/80 hover:bg-secondary hover:text-primary">
                   <Repeat className="h-3.5 w-3.5" />Troque seu usado
                 </Link>
+                <Link href="/loja/entrega" className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-foreground/80 hover:bg-secondary hover:text-primary">
+                  <Handshake className="h-3.5 w-3.5" />Entrega em mãos
+                </Link>
               </div>
             </details>
           </nav>
@@ -98,6 +101,9 @@ export function LojaHeader() {
           ))}
           <Link href="/loja/trade-in" className="flex items-center gap-1.5 py-2.5 text-sm font-medium text-foreground" onClick={() => setMenuAberto(false)}>
             <Repeat className="h-4 w-4" />Troque seu usado
+          </Link>
+          <Link href="/loja/entrega" className="flex items-center gap-1.5 py-2.5 text-sm font-medium text-foreground" onClick={() => setMenuAberto(false)}>
+            <Handshake className="h-4 w-4" />Entrega em mãos (até 150 km)
           </Link>
           <Link href="/portal/login" className="flex items-center gap-1.5 border-t border-black/[0.06] py-2.5 text-sm font-medium text-foreground" onClick={() => setMenuAberto(false)}>
             <User className="h-4 w-4" />Minha conta

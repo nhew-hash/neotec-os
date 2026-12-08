@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Check, ChevronLeft, MessageCircle, Repeat, RotateCcw, Send, ShoppingBag, Store } from "lucide-react";
+import { Check, ChevronLeft, Handshake, MessageCircle, Repeat, RotateCcw, Send, ShoppingBag, Store } from "lucide-react";
 import {
   listarMarcasTradeInAction,
   listarFamiliasTradeInAction,
@@ -17,15 +17,17 @@ import { salvarTradeInPendente } from "@/services/loja/trade-in-pendente";
 import { formatCurrency } from "@/utils";
 
 const ICONE_FORMA: Record<FormaCompraTroca, typeof Send> = {
+  entrega_em_maos: Handshake,
   pagamento_antecipado: ShoppingBag,
   enviar_aparelho: Send,
   presencial: Store,
 };
 
 const CONFIRMACAO_FORMA: Record<FormaCompraTroca, string> = {
+  entrega_em_maos: "Combinado! Abrimos o WhatsApp com o resumo da sua avaliação — é só enviar que a gente combina dia, horário e o iPhone que vamos levar.",
   pagamento_antecipado: "Combinado! Agora é só escolher seu iPhone — o valor do seu aparelho já entra como um dos dois pagamentos no checkout.",
   enviar_aparelho: "Combinado! Nossa equipe vai te chamar no WhatsApp com o endereço pra envio do aparelho.",
-  presencial: "Combinado! Te esperamos na loja com o aparelho — leva um documento também.",
+  presencial: "Combinado! Abrimos o WhatsApp com o resumo — envie pra gente separar o iPhone. Te esperamos na loja com o aparelho e um documento.",
 };
 
 // Perguntas simples do site — reaproveitam os MESMOS itens/códigos do
@@ -169,7 +171,27 @@ export function TradeInWizard() {
 
       setFormaEscolhida(forma);
       setFormaAberta(null);
+      const opcao = OPCOES_COMPRA_TROCA.find((o) => o.id === forma);
+      window.open(`https://wa.me/5534988178338?text=${encodeURIComponent(montarResumoWhatsapp(opcao?.titulo ?? forma))}`, "_blank", "noopener,noreferrer");
     });
+  }
+
+  /** O que o cliente respondeu — vai no WhatsApp para o vendedor já chegar sabendo. */
+  const problemasInformados = PERGUNTAS_SITE.filter((p) => respostas[p.id] === "reprovado").map((p) => p.titulo);
+  const tampaInformada = OPCOES_TAMPA_TRASEIRA.find((o) => o.id === tampaTraseiraId)?.titulo ?? null;
+  const bateriaInformada = OPCOES_BATERIA.find((o) => o.saude === bateriaSaude)?.label ?? null;
+
+  function montarResumoWhatsapp(formaTitulo: string): string {
+    return [
+      `Oi! Fiz a avaliação de troca no site 🔁`,
+      `📱 Aparelho: ${variante?.nome ?? "-"}`,
+      resultado?.valorEstimado != null ? `💰 Estimativa: ${formatCurrency(resultado.valorEstimado)}` : null,
+      bateriaInformada ? `🔋 Bateria: ${bateriaInformada}` : null,
+      tampaInformada ? `🔙 Tampa traseira: ${tampaInformada}` : null,
+      problemasInformados.length ? `⚠️ Respondi "não" para: ${problemasInformados.join("; ")}` : "✅ Tudo funcionando, segundo minhas respostas",
+      `👉 Como quero fazer: ${formaTitulo}`,
+      contatoNome ? `Meu nome: ${contatoNome}` : null,
+    ].filter(Boolean).join("\n");
   }
 
   const progresso: Record<Etapa, number> = { marca: 1, familia: 2, variante: 3, checklist: 4, bateria: 5, resultado: 6 };
@@ -320,13 +342,27 @@ export function TradeInWizard() {
                 <p className="text-sm text-muted-foreground">Estimativa de troca</p>
                 <p className="font-display text-3xl font-bold text-foreground">{formatCurrency(resultado.valorEstimado)}</p>
                 <p className="text-xs text-muted-foreground">
-                  Esse valor é uma estimativa baseada nas informações fornecidas. O valor definitivo depende da avaliação física do aparelho pela Neotec.
+                  Esse valor é uma estimativa baseada nas informações fornecidas. O valor definitivo sai na avaliação física, feita na hora, na sua frente.
                 </p>
+
+                <div className="w-full rounded-xl border border-black/[0.06] bg-white p-3 text-left text-xs">
+                  <p className="mb-1.5 font-semibold text-foreground">Resumo do que você informou</p>
+                  <ul className="flex flex-col gap-1 text-muted-foreground">
+                    <li>📱 {variante?.nome}</li>
+                    {bateriaInformada && <li>🔋 Bateria: {bateriaInformada}</li>}
+                    {tampaInformada && <li>🔙 Tampa traseira: {tampaInformada}</li>}
+                    {problemasInformados.length > 0
+                      ? <li className="text-warning-text">⚠️ Pontos de atenção: {problemasInformados.join("; ")}</li>
+                      : <li className="text-success-text">✅ Sem problemas informados</li>}
+                  </ul>
+                  <p className="mt-2 text-muted-foreground">Dica: antes da avaliação, faça backup e desative o &quot;Buscar iPhone&quot; — agiliza a troca.</p>
+                </div>
 
                 {formaEscolhida ? (
                   <div className="mt-3 w-full rounded-xl bg-success/10 p-3 text-xs text-success-text">
                     {CONFIRMACAO_FORMA[formaEscolhida]}
                     <Link href="/loja" className="mt-2 block font-semibold underline">Ver produtos da loja</Link>
+                    {formaEscolhida === "entrega_em_maos" && <Link href="/loja/entrega" className="mt-1 block underline">Ver as cidades onde entregamos</Link>}
                   </div>
                 ) : (
                   <div className="mt-4 flex w-full flex-col gap-2 text-left">

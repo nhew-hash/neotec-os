@@ -20,6 +20,9 @@ export const pdvVendaSchema = z.object({
   cliente_id: z.string().uuid().optional(),
   forma_pagamento: z.enum(["pix", "dinheiro", "cartao_credito", "cartao_debito", "boleto", "misto"]),
   pagamentos: z.array(pdvPagamentoSchema).optional(),
+  // Crédito: em quantas vezes vai passar na maquininha (até 18x). O valor
+  // cobrado é recalculado no servidor pela tabela de taxas — nunca vem daqui.
+  parcelas: z.coerce.number().int().min(1).max(18).optional(),
   desconto: z.coerce.number().min(0).default(0),
   garantia_dias: z.coerce.number().int().min(0).optional(),
   indicador_id: z.string().uuid().optional(),

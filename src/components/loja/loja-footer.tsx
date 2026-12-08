@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MessageCircle, MapPin } from "lucide-react";
+import { MessageCircle, MapPin, Handshake } from "lucide-react";
 import { CATEGORIAS_LOJA, hrefCategoria } from "./categorias";
 
 export function LojaFooter() {
@@ -18,7 +18,7 @@ export function LojaFooter() {
             // eslint-disable-next-line @next/next/no-img-element
             <img src="/logo-neotec.png" alt="Neotec" className="mb-3 h-7 w-auto object-contain" onError={() => setLogoFalhou(true)} />
           )}
-          <p className="text-sm text-muted-foreground">Assistência técnica e loja especializada em produtos Apple, em Araguari.</p>
+          <p className="text-sm text-muted-foreground">Assistência técnica e loja especializada em produtos Apple, em Araguari. Entregamos em mãos em até 150 km — você confere e paga na hora.</p>
         </div>
         <div>
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Categorias</p>
@@ -37,6 +37,9 @@ export function LojaFooter() {
           >
             <MessageCircle className="h-3.5 w-3.5" />WhatsApp
           </a>
+          <Link href="/loja/entrega" className="mt-2 flex items-center gap-1.5 text-sm text-foreground/80 hover:text-primary">
+            <Handshake className="h-3.5 w-3.5" />Entrega em mãos
+          </Link>
         </div>
         <div>
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Assistência</p>

@@ -70,7 +70,7 @@ export function AdicionarAoCarrinho({ produto, aparelhosDisponiveis, pixDesconto
 
     if (modoComprarAgora) {
       void import("./loja-tracking-provider").then(({ rastrearComprarAgora }) => rastrearComprarAgora());
-      router.push("/loja/checkout");
+      router.push("/loja/carrinho");
       return;
     }
 

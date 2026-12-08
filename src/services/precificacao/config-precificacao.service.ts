@@ -24,6 +24,19 @@ export async function listarTaxasParcelamento(): Promise<TaxaParcelamentoDb[]> {
   return data ?? [];
 }
 
+/** Cria a linha de uma parcela que ainda não existe (ex: 13x a 18x quando a maquininha passou a aceitar). */
+export async function adicionarTaxaParcelamento(parcela: number, taxaPercentual: number): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("tabela_taxas_parcelamento").insert({ parcela, taxa_percentual: taxaPercentual, ativo: true });
+  if (error) throw new Error(`Não foi possível adicionar a taxa de ${parcela}x: ${error.message}`);
+}
+
+export async function alternarTaxaParcelamento(id: string, ativo: boolean): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("tabela_taxas_parcelamento").update({ ativo }).eq("id", id);
+  if (error) throw new Error(`Não foi possível alterar a parcela: ${error.message}`);
+}
+
 export async function atualizarTaxaParcelamento(id: string, taxaPercentual: number): Promise<void> {
   const supabase = await createClient();
   const { error } = await supabase.from("tabela_taxas_parcelamento").update({ taxa_percentual: taxaPercentual }).eq("id", id);

@@ -57,6 +57,12 @@ export interface WhatsappProvider {
    */
   marcarComoLida?(jid: string, idsMensagens: string[]): Promise<{ ok: boolean; motivo?: string }>;
 
+  /** Coloca/tira uma etiqueta do WhatsApp Business na conversa. Opcional: só o WhatsApp Web. */
+  alterarEtiquetaConversa?(input: { telefone: string; jid?: string | null; etiquetaExternaId: string; acao: "adicionar" | "remover" }): Promise<{ ok: boolean; motivo?: string }>;
+
+  /** Pede ao WhatsApp para reenviar todas as etiquetas e associações. Opcional: só o WhatsApp Web. */
+  sincronizarEtiquetas?(): Promise<{ ok: boolean; motivo?: string }>;
+
   /** Estado atual da conexão — usado pro card do Dashboard e a tela de Configurações. */
   obterStatus(): Promise<Pick<IntegracaoWhatsapp, "status" | "numero" | "ultima_conexao" | "mensagens_hoje">>;
 }

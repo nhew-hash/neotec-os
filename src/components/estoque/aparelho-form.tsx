@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import type { Produto, Investidor } from "@/types";
 import { BotaoLerImei } from "@/components/celular/botao-ler-imei";
+import { BuscaModelo } from "@/components/estoque/busca-modelo";
 
 const CONDICOES = [
   { value: "novo", label: "Novo" },
@@ -115,12 +116,7 @@ export function AparelhoForm({ produtos: produtosIniciais, investidores }: { pro
             <FormLabel>Modelo do catálogo</FormLabel>
             <div className="flex gap-2">
               <div className="flex-1">
-                <Select onValueChange={field.onChange} value={field.value}>
-                  <FormControl><SelectTrigger><SelectValue placeholder="Selecione um produto" /></SelectTrigger></FormControl>
-                  <SelectContent>
-                    {produtos.map((p) => <SelectItem key={p.id} value={p.id}>{p.nome}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <BuscaModelo produtos={produtos} value={field.value} onChange={field.onChange} />
               </div>
               <Button type="button" variant="outline" onClick={() => setCriandoProduto((v) => !v)}>
                 <Plus className="h-4 w-4" />Novo
