@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { FILTRO_APARELHO_VENDAVEL } from "@/services/estoque/filtro-vendavel";
 import { slugify } from "@/services/lacrados/slugify";
 import { detalhesDoAparelho, fotoPrincipalPorGrupo, grupoDaCategoria, type ItemCatalogo } from "./catalogo";
 import { formatarCapacidade } from "./itens-busca";
@@ -14,7 +15,7 @@ export async function listarCatalogoVenda(): Promise<ItemCatalogo[]> {
   const supabase = await createClient();
 
   const [aparelhosR, produtosR, modelosR, variantesR] = await Promise.all([
-    supabase.from("vw_aparelhos_seguro").select("id, produto_id, cor, memoria, bateria, condicao, preco_venda, preco_liquido_desejado, fotos, banco_imagens_grupo_id, observacoes, localizacao_estoque").eq("status", "disponivel").gt("preco_venda", 0).limit(1000),
+    supabase.from("vw_aparelhos_seguro").select("id, produto_id, cor, memoria, bateria, condicao, preco_venda, preco_liquido_desejado, fotos, banco_imagens_grupo_id, observacoes, localizacao_estoque").eq("status", "disponivel").or(FILTRO_APARELHO_VENDAVEL).gt("preco_venda", 0).limit(1000),
     supabase.from("vw_produtos_seguro").select("id, nome, categoria, preco_venda, preco_liquido_desejado, fotos, banco_imagens_grupo_id, slug, visivel_loja, status").limit(2000),
     supabase.from("catalogo_lacrados_modelos").select("id, nome, marca, fotos, banco_imagens_grupo_id").eq("ativo", true),
     supabase.from("catalogo_lacrados_variantes").select("id, modelo_id, cor, armazenamento, quantidade, preco_venda, banco_imagens_grupo_id").eq("ativo", true).gt("quantidade", 0).not("preco_venda", "is", null),
