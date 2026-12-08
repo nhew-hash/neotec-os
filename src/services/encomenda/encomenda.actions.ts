@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/types";
+import { FILTRO_APARELHO_VENDAVEL } from "@/services/estoque/filtro-vendavel";
 
 /**
  * Fase 277 — seminovos SOB ENCOMENDA: modelo que pode faltar no estoque e
@@ -35,7 +36,7 @@ export async function listarEncomendasAction(): Promise<ActionResult<{ encomenda
     const produtoIds = [...new Set((data ?? []).map((e) => e.produto_id))];
     const contagem: Record<string, number> = {};
     if (produtoIds.length) {
-      const { data: aparelhos } = await supabase.from("aparelhos").select("produto_id").in("produto_id", produtoIds).eq("status", "disponivel");
+      const { data: aparelhos } = await supabase.from("aparelhos").select("produto_id").in("produto_id", produtoIds).eq("status", "disponivel").or(FILTRO_APARELHO_VENDAVEL);
       for (const a of aparelhos ?? []) contagem[a.produto_id as string] = (contagem[a.produto_id as string] ?? 0) + 1;
     }
 

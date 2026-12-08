@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { aparelhoVendavel } from "@/services/estoque/filtro-vendavel";
 import { condicoesDoTermo, corresponde, finalDoImei, numerarUnidades, paginar, rotuloAparelho, termosDaBusca, type ItemBusca } from "./itens-busca";
 
 const LIMITE_CANDIDATOS = 600; // por tipo; se estourar, avisamos para refinar (nunca cortamos em silêncio)
@@ -27,15 +28,16 @@ export async function buscarItens(params: { q: string; pagina?: number; limite?:
     if (error) throw new Error(`Não foi possível buscar os modelos: ${error.message}`);
     idsProdutoPorTermo = (ps ?? []).map((p) => p.id);
   }
-  let qa = supabase.from("vw_aparelhos_seguro").select("id, produto_id, imei, cor, memoria, condicao, preco_venda, preco_liquido_desejado").eq("status", "disponivel").gt("preco_venda", 0);
+  let qa = supabase.from("vw_aparelhos_seguro").select("id, produto_id, imei, cor, memoria, condicao, preco_venda, preco_liquido_desejado, localizacao_estoque, disponivel_loja_virtual, observacoes").eq("status", "disponivel").gt("preco_venda", 0);
   if (termos.length > 0) {
     const partes = termos.flatMap((t) => [`cor.ilike.%${t}%`, `memoria.ilike.%${t}%`, `imei.ilike.%${t}%`, ...condicoesDoTermo(t).map((c) => `condicao.eq.${c}`)]);
     if (idsProdutoPorTermo.length > 0) partes.push(`produto_id.in.(${idsProdutoPorTermo.join(",")})`);
     qa = qa.or(partes.join(","));
   }
-  const { data: aparelhos, error: erroA } = await qa.limit(LIMITE_CANDIDATOS);
+  const { data: aparelhosBrutos, error: erroA } = await qa.limit(LIMITE_CANDIDATOS);
   if (erroA) throw new Error(`Não foi possível buscar os aparelhos: ${erroA.message}`);
-  if ((aparelhos?.length ?? 0) >= LIMITE_CANDIDATOS) truncado = true;
+  if ((aparelhosBrutos?.length ?? 0) >= LIMITE_CANDIDATOS) truncado = true;
+  const aparelhos = (aparelhosBrutos ?? []).filter(aparelhoVendavel);
 
   const idsProdutos = [...new Set((aparelhos ?? []).map((a) => a.produto_id))];
   const nomes = new Map<string, string>();
