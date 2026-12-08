@@ -43,7 +43,8 @@ export const MODELOS_CATALOGO: ModeloCatalogoEntry[] = [
   // ---- Apple Watch ----
   { canonico: "Apple Watch Series 10", aliases: ["apple wacht s10", "apple watch s10", "apple watch series 10", "apple watch s-10"], marca: "Apple", categoriaSlug: "smartwatches_apple_watch" },
   { canonico: "Apple Watch Series 11", aliases: ["apple watch s11", "apple watch series 11", "apple watch s-11"], marca: "Apple", categoriaSlug: "smartwatches_apple_watch" },
-  { canonico: "Apple Watch SE", aliases: ["apple watch se"], marca: "Apple", categoriaSlug: "smartwatches_apple_watch" },
+  // "Apple Watch SE" sem geração sai pela regra de família (resolverPorFamilia),
+  // que também separa "SE 2" de "SE 3" — o alias fixo engolia os dois.
   { canonico: "Apple Watch Ultra 2", aliases: ["apple watch ultra 2", "apple watch ultra2"], marca: "Apple", categoriaSlug: "smartwatches_apple_watch" },
   // ---- Samsung ----
   { canonico: "Galaxy S25 Ultra", aliases: ["galaxy s25 ultra", "s25 ultra"], marca: "Samsung", categoriaSlug: "smartphones_samsung" },
