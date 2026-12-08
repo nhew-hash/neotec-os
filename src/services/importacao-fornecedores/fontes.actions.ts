@@ -12,6 +12,10 @@ export interface FonteImportacao {
   autores_permitidos: string[];
   aceita_encaminhada: boolean;
   ativo: boolean;
+  /** Parser usado (goat/realeza) quando o fornecedor é novo; null = o próprio nome do fornecedor. */
+  formato_lista: string | null;
+  /** Onde ficam os aparelhos quando a lista não diz (ex: "UDI"). */
+  estoque_padrao: string | null;
   created_at: string;
 }
 
@@ -40,11 +44,26 @@ export async function listarFontesAction(): Promise<ActionResult<{ fontes: Fonte
 
 export async function atualizarFonteAction(
   id: string,
-  input: { fornecedor: string; ativo: boolean; nomeGrupo?: string | null; autoresPermitidos?: string[] }
+  input: {
+    fornecedor: string;
+    ativo: boolean;
+    nomeGrupo?: string | null;
+    autoresPermitidos?: string[];
+    formatoLista?: string | null;
+    estoquePadrao?: string | null;
+  }
 ): Promise<ActionResult> {
   try {
+    const fornecedor = input.fornecedor.trim().toLowerCase();
+    if (!fornecedor) throw new Error("Informe o fornecedor");
+    const conhecido = fornecedor === "goat" || fornecedor === "realeza" || fornecedor === "desconhecido";
+    if (!conhecido && input.formatoLista !== "goat" && input.formatoLista !== "realeza") {
+      throw new Error("Fornecedor novo precisa dizer se a lista é no estilo Goat ou Realeza");
+    }
     const supabase = await createClient();
-    const update: Record<string, unknown> = { fornecedor: input.fornecedor, ativo: input.ativo };
+    const update: Record<string, unknown> = { fornecedor, ativo: input.ativo };
+    if (input.formatoLista !== undefined) update.formato_lista = conhecido ? null : input.formatoLista;
+    if (input.estoquePadrao !== undefined) update.estoque_padrao = input.estoquePadrao?.trim().toUpperCase() || null;
     if (input.nomeGrupo !== undefined) update.nome_grupo = input.nomeGrupo;
     if (input.autoresPermitidos !== undefined) update.autores_permitidos = input.autoresPermitidos;
 

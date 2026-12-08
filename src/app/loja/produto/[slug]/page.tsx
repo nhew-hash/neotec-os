@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Wrench, ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
-import { buscarProdutoLojaPorSlug, listarAparelhosDisponiveisLoja } from "@/services/loja/loja-publica.service";
+import { buscarProdutoLojaPorSlug, listarAparelhosDisponiveisLoja, listarEncomendasProdutoLoja } from "@/services/loja/loja-publica.service";
 import { obterConfigMarketingPublico, contarVendasRealDoProduto, contarEstoqueRealDoProduto } from "@/services/marketing/marketing-publico.service";
 import { ProdutoPdpCliente } from "@/components/loja/produto-pdp-cliente";
 import { ProdutoQuentePage } from "@/components/loja/produto-quente/produto-quente-page";
@@ -52,11 +52,12 @@ export default async function LojaProdutoPage({ params }: { params: Promise<{ sl
   const produto = await buscarProdutoLojaPorSlug(slug);
   if (!produto) notFound();
 
-  const [aparelhosDisponiveis, config, totalVendas, estoqueReal] = await Promise.all([
+  const [aparelhosDisponiveis, config, totalVendas, estoqueReal, encomendas] = await Promise.all([
     listarAparelhosDisponiveisLoja(produto.id),
     obterConfigMarketingPublico(),
     contarVendasRealDoProduto(produto.id),
     contarEstoqueRealDoProduto(produto.id),
+    listarEncomendasProdutoLoja(produto.id),
   ]);
 
   const limiteEstoqueBaixo = config?.estoque_baixo_limite ?? 3;
@@ -88,6 +89,7 @@ export default async function LojaProdutoPage({ params }: { params: Promise<{ sl
         <ProdutoQuentePage
           produto={produto}
           aparelhosDisponiveis={aparelhosDisponiveis}
+          encomendas={encomendas}
           pixDescontoPercentual={config?.pix_desconto_percentual ?? 0}
           estoqueReal={estoqueReal}
           limiteEstoqueBaixo={limiteEstoqueBaixo}
@@ -116,6 +118,7 @@ export default async function LojaProdutoPage({ params }: { params: Promise<{ sl
       <ProdutoPdpCliente
         produto={produto}
         aparelhosDisponiveis={aparelhosDisponiveis}
+        encomendas={encomendas}
         pixDescontoPercentual={config?.pix_desconto_percentual ?? 0}
         conteudoAntes={
           <>

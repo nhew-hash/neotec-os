@@ -31,6 +31,23 @@ export async function listarAparelhosDisponiveisLoja(produtoId: string): Promise
   return data ?? [];
 }
 
+/** Fase 277 — modelo seminovo sob encomenda (chega em X dias, preço base). */
+export interface EncomendaLoja {
+  id: string;
+  modelo: string;
+  armazenamento_gb: number | null;
+  preco_base: number;
+  prazo_dias: number;
+}
+
+export async function listarEncomendasProdutoLoja(produtoId: string): Promise<EncomendaLoja[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("listar_encomendas_produto", { p_produto_id: produtoId });
+  // Sem a função (migration não aplicada) o site segue sem encomenda, não quebra.
+  if (error) return [];
+  return ((data ?? []) as EncomendaLoja[]).map((e) => ({ ...e, preco_base: Number(e.preco_base) }));
+}
+
 /**
  * Fase 256 — a função pública `listar_avaliacoes_publico` já existia
  * desde a Fase 81 (avaliações aprovadas pelo admin), mas nenhuma

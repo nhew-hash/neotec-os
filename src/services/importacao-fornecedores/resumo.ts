@@ -12,10 +12,15 @@ const NOMES_TIPO_LISTA: Record<TipoLista, string> = {
   audio_extras: "JBL/extras",
 };
 
-const NOMES_FORNECEDOR: Record<Fornecedor, string> = {
+const NOMES_FORNECEDOR: Record<string, string> = {
   goat: "Goat",
   realeza: "Realeza",
 };
+
+/** Nome bonito do fornecedor (fornecedor novo aparece com a 1ª letra maiúscula). */
+export function nomeFornecedor(fornecedor: string): string {
+  return NOMES_FORNECEDOR[fornecedor] ?? fornecedor.charAt(0).toUpperCase() + fornecedor.slice(1);
+}
 
 /**
  * Monta o resumo enviado de volta no WhatsApp depois de aplicar uma
@@ -24,7 +29,7 @@ const NOMES_FORNECEDOR: Record<Fornecedor, string> = {
  * Lavanda), 2 descartados (CPO)".
  */
 export function montarResumoWhatsApp(
-  fornecedor: Fornecedor,
+  fornecedor: Fornecedor | (string & {}),
   tipoLista: TipoLista,
   plano: PlanoAplicacao,
   descartados: ItemDescartado[]
@@ -59,7 +64,7 @@ export function montarResumoWhatsApp(
     partes.push(`${descartados.length} descartado${descartados.length > 1 ? "s" : ""} (${resumoMotivos})`);
   }
 
-  return `${NOMES_FORNECEDOR[fornecedor]} · ${NOMES_TIPO_LISTA[tipoLista]}: ${partes.join(", ")}`;
+  return `${nomeFornecedor(fornecedor)} · ${NOMES_TIPO_LISTA[tipoLista]}: ${partes.join(", ")}`;
 }
 
 function traduzirMotivo(motivo: string): string {

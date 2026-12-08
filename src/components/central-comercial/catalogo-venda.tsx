@@ -7,6 +7,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/utils/format";
+import { ofereceBateriaNova, VALOR_BATERIA_NOVA } from "@/utils/bateria";
 import { GRUPOS_CATALOGO, filtrarCatalogo, paramItensProposta, textoDoItem, type GrupoCatalogo, type ItemCatalogo, type OrdemCatalogo } from "@/services/central-comercial/catalogo";
 
 const chave = (i: ItemCatalogo) => `${i.tipo}:${i.id}`;
@@ -132,6 +133,9 @@ export function CatalogoVenda({ itens, clienteId, conversaId, onInserir, compact
                       <span key={d} className={cn(d.startsWith("Bateria") && i.bateria != null && corBateria(i.bateria))}>{idx > 0 ? " · " : ""}{d}</span>
                     ))}
                   </p>
+                  {ofereceBateriaNova(i.bateria) && (
+                    <p className="text-[11px] text-muted-foreground">Ou com bateria nova 100%: {formatCurrency(i.preco + VALOR_BATERIA_NOVA)}</p>
+                  )}
                   <p className="mt-auto pt-1 text-base font-semibold tabular-nums">{formatCurrency(i.preco)}</p>
                   <div className="flex items-center gap-1 pt-1">
                     <Button type="button" variant="outline" size="sm" className="h-8 flex-1 px-2 text-xs" onClick={() => copiar([i], chave(i))}>

@@ -1,4 +1,5 @@
 import { CheckCircle2, Wrench, ArrowRight } from "lucide-react";
+import type { EncomendaLoja } from "@/services/loja/loja-publica.service";
 import Link from "next/link";
 import { ProdutoQuenteCliente } from "./produto-quente-cliente";
 import { CtaFixoMobile } from "./cta-fixo-mobile";
@@ -21,10 +22,11 @@ import type { ConteudoProdutoQuente } from "@/services/ia/produto-quente-ia.serv
  * mostrar (item 10/14: "a seção simplesmente não aparece").
  */
 export function ProdutoQuentePage({
-  produto, aparelhosDisponiveis, pixDescontoPercentual, estoqueReal, limiteEstoqueBaixo, maisVendido, totalVendas, contadorVendasAtivo,
+  produto, aparelhosDisponiveis, encomendas = [], pixDescontoPercentual, estoqueReal, limiteEstoqueBaixo, maisVendido, totalVendas, contadorVendasAtivo,
 }: {
   produto: ProdutoLoja;
   aparelhosDisponiveis: AparelhoDisponivelLoja[];
+  encomendas?: EncomendaLoja[];
   pixDescontoPercentual: number;
   estoqueReal: number;
   limiteEstoqueBaixo: number;
@@ -41,6 +43,7 @@ export function ProdutoQuentePage({
       <ProdutoQuenteCliente
         produto={produto}
         aparelhosDisponiveis={aparelhosDisponiveis}
+          encomendas={encomendas}
         pixDescontoPercentual={pixDescontoPercentual}
         headline={conteudo?.headline || produto.nome}
         subtitulo={conteudo?.subtitulo ?? null}

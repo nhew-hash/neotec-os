@@ -12,11 +12,11 @@ describe("parser-goat — fixture 1 (lista completa real)", () => {
     expect(descartesLacrado.map((d) => d.descricao).join(" | ")).toMatch(/Laranja/i);
   });
 
-  it("descarta os 4 seminovos com bateria abaixo de 80%", () => {
+  it("seminovos com bateria abaixo de 80% agora ENTRAM (site oferece bateria nova abaixo de 78%)", () => {
     const descartesBateria = resultado.descartados.filter((d) => d.motivo === "bateria_baixa");
-    expect(descartesBateria).toHaveLength(4);
-    const detalhes = descartesBateria.map((d) => d.detalhe);
-    expect(detalhes).toEqual(expect.arrayContaining(["72%", "77%", "79%", "77%"]));
+    expect(descartesBateria).toHaveLength(0);
+    const baterias = resultado.itens.map((i) => i.bateriaPct);
+    expect(baterias).toEqual(expect.arrayContaining([72, 77, 79, 77]));
   });
 
   it("usa a cor ESCRITA (não o emoji) — 🟡 vira Laranja num item e Dourado noutro", () => {

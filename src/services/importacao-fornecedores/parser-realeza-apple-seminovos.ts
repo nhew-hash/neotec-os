@@ -1,3 +1,4 @@
+import { BATERIA_MINIMA_IMPORTACAO } from "@/utils/bateria";
 import { resolverCorEmoji, extrairEmojisDeCor, EMOJIS_NAO_COR } from "./emoji-cores";
 import { parsePreco } from "./normalizacao";
 import type { ItemDescartado, ItemExtraido, ResultadoParser } from "./tipos";
@@ -35,9 +36,9 @@ import type { ItemDescartado, ItemExtraido, ResultadoParser } from "./tipos";
  *  - "🧨" antes do modelo é um marcador de atenção do fornecedor (o
  *    motivo exato ainda não foi confirmado com o dono) — só vira tag
  *    "atencao", não muda o parsing nem descarta sozinho.
- *  - Bateria < 80% é descartada aqui mesmo (mesma regra do Goat), com
- *    motivo "bateria_baixa" — a validação final (`validacao.ts`) é só
- *    rede de segurança.
+ *  - Bateria baixa NÃO é mais descartada (abaixo de 78% o site oferece
+ *    bateria nova por +R$150 — ver `utils/bateria.ts`). Só número absurdo
+ *    (< 50%, provável erro de leitura) cai como "bateria_baixa".
  */
 export function parseRealezaAppleSeminovos(textoOriginal: string): ResultadoParser {
   const itens: ItemExtraido[] = [];
@@ -176,7 +177,7 @@ function processarLinha(linhaOriginal: string, garantia: string | null, itens: I
   if (observacao) tagsBase.push(observacao);
 
   for (const unidade of unidades) {
-    if (unidade.bateria < 80) {
+    if (unidade.bateria < BATERIA_MINIMA_IMPORTACAO) {
       descartados.push({
         linhaOrigem: linhaOriginal,
         descricao: `${modeloCanonico} ${unidade.bateria}%`,

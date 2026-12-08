@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { AdicionarAoCarrinho } from "./adicionar-ao-carrinho";
 import { GaleriaFotos } from "./galeria-fotos";
 import type { ProdutoLoja, AparelhoDisponivelLoja } from "@/types";
+import type { EncomendaLoja } from "@/services/loja/loja-publica.service";
 
 /**
  * Junta a imagem grande + o seletor de unidade, porque a imagem
@@ -16,8 +17,9 @@ import type { ProdutoLoja, AparelhoDisponivelLoja } from "@/types";
  * coluna direita (título, badges, descrição, selos etc).
  */
 export function ProdutoPdpCliente({
-  produto, aparelhosDisponiveis: aparelhosRecebidos, pixDescontoPercentual, conteudoAntes, conteudoDepois,
+  produto, aparelhosDisponiveis: aparelhosRecebidos, pixDescontoPercentual, conteudoAntes, conteudoDepois, encomendas = [],
 }: {
+  encomendas?: EncomendaLoja[];
   produto: ProdutoLoja;
   aparelhosDisponiveis: AparelhoDisponivelLoja[];
   pixDescontoPercentual: number;
@@ -51,6 +53,7 @@ export function ProdutoPdpCliente({
           aparelhosDisponiveis={aparelhosDisponiveis}
           pixDescontoPercentual={pixDescontoPercentual}
           onAparelhoChange={handleAparelhoChange}
+          encomendas={encomendas}
         />
         {conteudoDepois}
       </div>
