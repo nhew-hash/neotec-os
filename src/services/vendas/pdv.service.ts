@@ -95,25 +95,42 @@ export async function criarVendaPDV(input: PdvVendaValues, usuarioId: string): P
     }
   }
 
-  const { data: venda, error: erroVenda } = await supabase
+  // Crédito parcelado: valor a passar na maquininha vem do MOTOR ÚNICO de
+  // preços (mesma tabela de taxas da proposta), nunca do formulário.
+  let dadosCartao: { parcelas: number; valor_cobrado_cartao: number } | null = null;
+  if (input.forma_pagamento === "cartao_credito" && input.parcelas && valorTotal > 0) {
+    const { obterPricingEngine } = await import("@/services/precificacao/config-precificacao.service");
+    const engine = await obterPricingEngine();
+    const opcao = engine.calcular(valorTotal).parcelas.find((p) => p.numero === input.parcelas);
+    if (!opcao) throw new Error(`Não há taxa cadastrada para ${input.parcelas}x — cadastre em Configurações → Parcelamento`);
+    dadosCartao = { parcelas: input.parcelas, valor_cobrado_cartao: Math.round(opcao.valorTotal * 100) / 100 };
+  }
+
+  const linhaVenda = {
+    cliente_id: input.cliente_id || null,
+    usuario_id: usuarioId,
+    valor_total: valorTotal,
+    desconto: input.desconto ?? 0,
+    lucro,
+    canal: "loja_fisica" as const,
+    forma_pagamento: input.forma_pagamento,
+    status: "concluida",
+    indicador_id: input.indicador_id || null,
+    cashback_utilizado: input.cashback_utilizado,
+    cashback_concedido: input.cashback_concedido,
+    trade_in_avaliacao_id: input.trade_in_avaliacao_id ?? null,
+    trade_in_valor: tradeInValor,
+  };
+  let { data: venda, error: erroVenda } = await supabase
     .from("vendas")
-    .insert({
-      cliente_id: input.cliente_id || null,
-      usuario_id: usuarioId,
-      valor_total: valorTotal,
-      desconto: input.desconto ?? 0,
-      lucro,
-      canal: "loja_fisica",
-      forma_pagamento: input.forma_pagamento,
-      status: "concluida",
-      indicador_id: input.indicador_id || null,
-      cashback_utilizado: input.cashback_utilizado,
-      cashback_concedido: input.cashback_concedido,
-      trade_in_avaliacao_id: input.trade_in_avaliacao_id ?? null,
-      trade_in_valor: tradeInValor,
-    })
+    .insert(dadosCartao ? { ...linhaVenda, ...dadosCartao } : linhaVenda)
     .select("*")
     .single();
+  // Banco ainda sem a migração fase273 (colunas de parcelas): grava a venda
+  // mesmo assim, sem o detalhe do cartão, em vez de travar o caixa.
+  if (erroVenda && dadosCartao && /parcelas|valor_cobrado_cartao/.test(erroVenda.message)) {
+    ({ data: venda, error: erroVenda } = await supabase.from("vendas").insert(linhaVenda).select("*").single());
+  }
 
   if (erroVenda) throw new Error(`Não foi possível registrar a venda: ${erroVenda.message}`);
 

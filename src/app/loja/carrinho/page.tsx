@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Trash2, Minus, Plus, MessageCircle, CreditCard, Package } from "lucide-react";
+import { Trash2, Minus, Plus, MessageCircle, Package, Store, Handshake } from "lucide-react";
+import { ARAGUARI, CIDADES_ENTREGA, RAIO_ENTREGA_KM } from "@/services/loja/cidades-entrega";
 import { useCarrinho } from "@/components/loja/carrinho-context";
 import { criarPedidoLojaAction } from "@/services/loja/loja-pedido.actions";
 import { formatCurrency } from "@/utils";
@@ -12,19 +12,26 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 
 export default function CarrinhoPage() {
-  const router = useRouter();
   const { itens, remover, atualizarQuantidade, total, limpar } = useCarrinho();
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [camposInvalidos, setCamposInvalidos] = useState<{ nome?: boolean; telefone?: boolean }>({});
+  const [camposInvalidos, setCamposInvalidos] = useState<{ nome?: boolean; telefone?: boolean; cidade?: boolean }>({});
+  // Sem checkout nem link de pagamento: o pedido é reservado e pago na hora,
+  // na entrega em mãos (até 150 km de Araguari) ou na retirada na loja.
+  const [tipoEntrega, setTipoEntrega] = useState<"retirada" | "entrega">("retirada");
+  const [cidade, setCidade] = useState("");
+  const [bairro, setBairro] = useState("");
+  const [endereco, setEndereco] = useState("");
+  const [pagamento, setPagamento] = useState("Pix");
 
   async function handleFinalizarWhatsapp() {
     setErro(null);
-    if (!nome.trim() || !telefone.trim()) {
-      setCamposInvalidos({ nome: !nome.trim(), telefone: !telefone.trim() });
-      return setErro("Informe seu nome e WhatsApp pra gente confirmar o pedido");
+    const faltaCidade = tipoEntrega === "entrega" && !cidade;
+    if (!nome.trim() || !telefone.trim() || faltaCidade) {
+      setCamposInvalidos({ nome: !nome.trim(), telefone: !telefone.trim(), cidade: faltaCidade });
+      return setErro(faltaCidade ? "Escolha a cidade da entrega" : "Informe seu nome e WhatsApp pra gente confirmar o pedido");
     }
     setCamposInvalidos({});
 
@@ -34,15 +41,23 @@ export default function CarrinhoPage() {
       telefoneContato: telefone,
       itens,
       origemFechamento: "whatsapp",
+      tipoEntrega,
+      cidadeEntrega: tipoEntrega === "entrega" ? cidade : undefined,
+      bairroEntrega: bairro,
+      enderecoEntrega: endereco,
+      pagamentoPrevisto: pagamento,
     });
     setEnviando(false);
 
     if (!result.success) return setErro(result.error);
 
     const listaItens = itens.map((i) => `• ${i.quantidade}x ${i.nome}${i.detalhe ? ` (${i.detalhe})` : ""} — ${formatCurrency(i.valor * i.quantidade)}`).join("\n");
-    const mensagem = `Olá! Quero fechar esse pedido (#${result.data.pedidoId.slice(0, 8)}):\n\n${listaItens}\n\nTotal: ${formatCurrency(total)}\n\nMeu nome: ${nome}`;
+    const comoReceber = tipoEntrega === "entrega"
+      ? `🤝 Entrega em mãos em ${cidade}${bairro ? ` — bairro ${bairro}` : ""}${endereco ? `, ${endereco}` : ""}`
+      : "🏬 Vou retirar na loja (Rua Rui Barbosa, 355)";
+    const mensagem = `Olá! Quero reservar esse pedido (#${result.data.pedidoId.slice(0, 8)}):\n\n${listaItens}\n\nTotal: ${formatCurrency(total)}\n${comoReceber}\n💳 Vou pagar na hora com: ${pagamento}\n\nMeu nome: ${nome}`;
 
-    void import("@/components/loja/loja-tracking-provider").then(({ rastrearLead }) => rastrearLead({ contentName: "Fechamento via WhatsApp", value: total }));
+    void import("@/components/loja/loja-tracking-provider").then(({ rastrearLead }) => rastrearLead({ contentName: "Reserva via WhatsApp", value: total }));
     limpar();
     window.location.href = `https://wa.me/5534988178338?text=${encodeURIComponent(mensagem)}`;
   }
@@ -110,6 +125,44 @@ export default function CarrinhoPage() {
             aria-invalid={camposInvalidos.telefone ? "true" : undefined}
             className={`h-auto rounded-xl px-3.5 py-2.5 ${camposInvalidos.telefone ? "border-danger focus:border-danger" : "focus:border-primary"}`}
           />
+          <p className="mt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Como você quer receber</p>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setTipoEntrega("retirada")}
+              className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left text-xs ${tipoEntrega === "retirada" ? "border-primary bg-primary/5" : "border-black/[0.08]"}`}>
+              <Store className="h-4 w-4 text-primary" /><span className="font-semibold text-foreground">Retirar na loja</span><span className="text-muted-foreground">Araguari, grátis</span>
+            </button>
+            <button type="button" onClick={() => setTipoEntrega("entrega")}
+              className={`flex flex-col items-start gap-1 rounded-xl border p-3 text-left text-xs ${tipoEntrega === "entrega" ? "border-primary bg-primary/5" : "border-black/[0.08]"}`}>
+              <Handshake className="h-4 w-4 text-primary" /><span className="font-semibold text-foreground">Entrega em mãos</span><span className="text-muted-foreground">até {RAIO_ENTREGA_KM} km</span>
+            </button>
+          </div>
+
+          {tipoEntrega === "entrega" && (
+            <div className="flex flex-col gap-2">
+              <select value={cidade} onChange={(e) => setCidade(e.target.value)} aria-invalid={camposInvalidos.cidade ? "true" : undefined}
+                className={`h-11 rounded-xl border bg-white px-3 text-sm ${camposInvalidos.cidade ? "border-danger" : "border-black/[0.08]"}`}>
+                <option value="">Sua cidade</option>
+                <option value={ARAGUARI.nome}>{ARAGUARI.nome} - MG</option>
+                {[...CIDADES_ENTREGA].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")).map((c) => <option key={c.nome} value={c.nome}>{c.nome} - {c.uf} (~{c.km} km)</option>)}
+              </select>
+              <Input placeholder="Bairro" value={bairro} onChange={(e) => setBairro(e.target.value)} className="h-auto rounded-xl px-3.5 py-2.5" />
+              <Input placeholder="Rua e número (ou combine no WhatsApp)" value={endereco} onChange={(e) => setEndereco(e.target.value)} className="h-auto rounded-xl px-3.5 py-2.5" />
+              <Link href="/loja/entrega" className="text-xs text-primary underline">Sua cidade não está na lista? Veja o mapa de entrega</Link>
+            </div>
+          )}
+
+          <p className="mt-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Como vai pagar (na hora)</p>
+          <select value={pagamento} onChange={(e) => setPagamento(e.target.value)} className="h-11 rounded-xl border border-black/[0.08] bg-white px-3 text-sm">
+            <option>Pix</option>
+            <option>Dinheiro</option>
+            <option>Cartão de crédito (até 18x na maquininha)</option>
+            <option>Cartão de débito</option>
+            <option>Ainda não sei</option>
+          </select>
+          <p className="rounded-xl bg-secondary px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+            Você não paga nada agora. Reservamos o aparelho, você confere tudo e paga na entrega ou na retirada. Não enviamos link de pagamento.
+          </p>
+
           {erro && <p className="text-xs text-danger">{erro}</p>}
 
           <Button
@@ -118,15 +171,7 @@ export default function CarrinhoPage() {
             loading={enviando} loadingText="Enviando..."
             className="mt-1 shadow-lg shadow-[#25D366]/20"
           >
-            <MessageCircle className="h-4 w-4" />Finalizar pelo WhatsApp
-          </Button>
-
-          <Button
-            type="button" variant="outline" size="xl" pill
-            onClick={() => router.push("/loja/checkout")}
-            className="border-primary text-primary hover:bg-primary/5 hover:text-primary"
-          >
-            <CreditCard className="h-4 w-4" />Pagar com Pix ou cartão
+            <MessageCircle className="h-4 w-4" />Reservar pelo WhatsApp
           </Button>
         </div>
       </Card>

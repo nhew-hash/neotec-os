@@ -1,7 +1,7 @@
 export type ModoJuros = "repassar_juros" | "embutir_juros";
 
 export interface TaxaParcela {
-  parcela: number; // 0 = Pix, 1-12 = parcelamento
+  parcela: number; // 0 = Pix, 1-18 = parcelamento
   taxaPercentual: number;
 }
 

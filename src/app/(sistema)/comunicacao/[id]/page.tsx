@@ -4,6 +4,8 @@ import { obterConversa, listarMensagens, marcarConversaComoLida } from "@/servic
 import { obterResumoClienteAtendimento } from "@/services/comunicacao/comunicacao-cliente-resumo.service";
 import { ChatPanel } from "@/components/comunicacao/chat-panel";
 import { ClienteInfoPanel } from "@/components/comunicacao/cliente-info-panel";
+import { EtiquetasConversa } from "@/components/comunicacao/etiquetas-conversa";
+import { listarEtiquetasComConversas } from "@/services/whatsapp/etiquetas.service";
 
 export default async function ConversaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -15,9 +17,11 @@ export default async function ConversaPage({ params }: { params: Promise<{ id: s
   const [conversa, { data: { user } }] = await Promise.all([obterConversa(id), supabase.auth.getUser()]);
   if (!conversa) notFound();
 
-  const [{ mensagens, temMais }, resumoCliente] = await Promise.all([
+  const [{ mensagens, temMais }, resumoCliente, etiquetas] = await Promise.all([
     mensagensP,
     obterResumoClienteAtendimento(conversa.cliente_id, conversa.card_id),
+    // Etiquetas do WhatsApp Business: se falhar (ou sem a migração), a conversa abre sem elas.
+    listarEtiquetasComConversas().catch(() => ({ etiquetas: [], porConversa: {} as Record<string, string[]> })),
     // Falhar ao zerar o contador não impede abrir a conversa.
     conversa.nao_lidas > 0 ? marcarConversaComoLida(id).catch((err) => console.error("Falha ao marcar conversa como lida:", err)) : null,
   ]);
@@ -25,6 +29,7 @@ export default async function ConversaPage({ params }: { params: Promise<{ id: s
   return (
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
+        <EtiquetasConversa key={conversa.id} conversaId={conversa.id} etiquetas={etiquetas.etiquetas} aplicadas={etiquetas.porConversa[conversa.id] ?? []} />
         <ChatPanel
           conversa={conversa}
           mensagens={mensagens}

@@ -47,6 +47,13 @@ const ITENS = [
     disponivel: true,
   },
   {
+    href: "/configuracoes/etiquetas-whatsapp",
+    titulo: "Etiquetas do WhatsApp",
+    descricao: "Etiquetas do WhatsApp Business na Comunicação e no CRM",
+    icon: Tags,
+    disponivel: true,
+  },
+  {
     href: "/configuracoes/notificacoes",
     titulo: "Notificações",
     descricao: "Som, notificação desktop, auto-abrir conversa",

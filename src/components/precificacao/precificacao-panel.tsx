@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { atualizarConfigPrecificacaoAction, atualizarTaxaParcelamentoAction } from "@/services/precificacao/precificacao.actions";
+import { atualizarConfigPrecificacaoAction, atualizarTaxaParcelamentoAction, adicionarTaxaParcelamentoAction, alternarTaxaParcelamentoAction } from "@/services/precificacao/precificacao.actions";
 import { PricingEngine } from "@/services/precificacao/pricing-engine";
 import { formatCurrency } from "@/utils";
 import type { ConfiguracaoPrecificacao, TaxaParcelamentoDb } from "@/types";
@@ -18,6 +18,27 @@ export function PrecificacaoPanel({ config: configInicial, taxas: taxasIniciais 
   const [taxas, setTaxas] = useState(taxasIniciais);
   const [simuladorPreco, setSimuladorPreco] = useState(7400);
   const [simuladorCusto, setSimuladorCusto] = useState(5000);
+  const [novaParcela, setNovaParcela] = useState("");
+  const [novaTaxa, setNovaTaxa] = useState("");
+  const [erroTaxa, setErroTaxa] = useState<string | null>(null);
+
+  async function adicionarParcela() {
+    setErroTaxa(null);
+    const n = Number(novaParcela);
+    const t = Number(novaTaxa.replace(",", "."));
+    if (!Number.isInteger(n) || n < 1 || n > 18) return setErroTaxa("Escolha uma parcela de 1x a 18x");
+    if (taxas.some((x) => x.parcela === n)) return setErroTaxa(`${n}x já está na tabela — edite a taxa na linha dela`);
+    if (!novaTaxa.trim() || !(t >= 0 && t < 100)) return setErroTaxa("Informe a taxa em %");
+    const r = await adicionarTaxaParcelamentoAction(n, t);
+    if (!r.success) return setErroTaxa(r.error);
+    setNovaParcela(""); setNovaTaxa("");
+    router.refresh();
+  }
+
+  function alternarParcela(id: string, ativo: boolean) {
+    setTaxas((prev) => prev.map((t) => (t.id === id ? { ...t, ativo } : t)));
+    alternarTaxaParcelamentoAction(id, ativo).then(() => router.refresh());
+  }
 
   function salvarConfig(input: Partial<Pick<ConfiguracaoPrecificacao, "modo_juros" | "desconto_pix_percentual" | "cashback_percentual_padrao" | "whatsapp_notificacao_staff">>) {
     atualizarConfigPrecificacaoAction(input).then(() => router.refresh());
@@ -109,13 +130,28 @@ export function PrecificacaoPanel({ config: configInicial, taxas: taxasIniciais 
             )}
             {taxasParcelas.map((t) => (
               <div key={t.id} className="flex items-center justify-between border-b border-border py-1.5 last:border-0">
-                <span className="text-sm text-foreground">{t.parcela}x</span>
+                <label className="flex items-center gap-2 text-sm text-foreground">
+                  <input type="checkbox" checked={t.ativo} onChange={(e) => alternarParcela(t.id, e.target.checked)} className="accent-primary" title="Oferecer essa parcela" />
+                  <span className={t.ativo ? "" : "text-muted-foreground line-through"}>{t.parcela}x</span>
+                </label>
                 <div className="flex items-center gap-1">
                   <Input type="number" step="0.01" defaultValue={t.taxa_percentual} onBlur={(e) => salvarTaxa(t.id, Number(e.target.value) || 0)} className="h-7 w-20 text-xs" />
                   <span className="text-xs text-muted-foreground">%</span>
                 </div>
               </div>
             ))}
+            <div className="mt-2 flex flex-col gap-2 rounded-md border border-dashed border-border p-2.5">
+              <p className="text-xs text-muted-foreground">A maquininha parcela em até <strong>18x</strong>. Adicione as parcelas que faltam com a taxa que aparece no app da maquininha:</p>
+              <div className="flex items-center gap-2">
+                <select value={novaParcela} onChange={(e) => setNovaParcela(e.target.value)} className="h-8 rounded-md border border-border bg-background px-2 text-sm">
+                  <option value="">Parcela</option>
+                  {Array.from({ length: 18 }, (_, i) => i + 1).filter((n) => !taxas.some((x) => x.parcela === n)).map((n) => <option key={n} value={n}>{n}x</option>)}
+                </select>
+                <Input type="number" step="0.01" placeholder="Taxa %" value={novaTaxa} onChange={(e) => setNovaTaxa(e.target.value)} className="h-8 w-24 text-xs" />
+                <button type="button" onClick={adicionarParcela} className="h-8 rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground">Adicionar</button>
+              </div>
+              {erroTaxa && <p className="text-xs text-danger">{erroTaxa}</p>}
+            </div>
           </CardContent>
         </Card>
       </div>

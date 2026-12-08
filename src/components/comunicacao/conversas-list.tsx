@@ -12,6 +12,7 @@ import { FILTROS, filtrarConversas, nomeDaConversa, type Filtro } from "./conver
 import { useConversasRealtime } from "@/hooks/use-conversas-realtime";
 import { buscarConversasAction } from "@/services/whatsapp/whatsapp.actions";
 import type { ConversaComCliente } from "@/services/whatsapp/whatsapp.service";
+import { corEtiqueta, type EtiquetaWhatsapp } from "@/services/whatsapp/etiquetas.cores";
 
 const STATUS_LABEL: Record<string, string> = {
   aguardando_cliente: "Aguardando cliente",
@@ -19,7 +20,9 @@ const STATUS_LABEL: Record<string, string> = {
   perdida: "Perdida",
 };
 
-export function ConversasList({ conversas: conversasIniciais, usuarioId }: { conversas: ConversaComCliente[]; usuarioId: string }) {
+export function ConversasList({ conversas: conversasIniciais, usuarioId, etiquetas = [], etiquetasPorConversa = {} }: {
+  conversas: ConversaComCliente[]; usuarioId: string; etiquetas?: EtiquetaWhatsapp[]; etiquetasPorConversa?: Record<string, string[]>;
+}) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const conversas = useConversasRealtime(conversasIniciais);
@@ -32,7 +35,13 @@ export function ConversasList({ conversas: conversasIniciais, usuarioId }: { con
   const [buscandoServidor, startBusca] = useTransition();
   const [erroBusca, setErroBusca] = useState<string | null>(null);
 
-  const conversasFiltradas = useMemo(() => filtrarConversas(conversas, filtro, busca, usuarioId), [conversas, filtro, busca, usuarioId]);
+  // Filtro por etiqueta do WhatsApp Business (soma com os outros filtros).
+  const [etiquetaFiltro, setEtiquetaFiltro] = useState<string | null>(null);
+  const etiquetaPorId = useMemo(() => new Map(etiquetas.map((e) => [e.id, e])), [etiquetas]);
+  const conversasFiltradas = useMemo(() => {
+    const base = filtrarConversas(conversas, filtro, busca, usuarioId);
+    return etiquetaFiltro ? base.filter((c) => etiquetasPorConversa[c.id]?.includes(etiquetaFiltro)) : base;
+  }, [conversas, filtro, busca, usuarioId, etiquetaFiltro, etiquetasPorConversa]);
 
   useEffect(() => { setDoServidor(null); setErroBusca(null); }, [busca]);
 
@@ -88,6 +97,19 @@ export function ConversasList({ conversas: conversasIniciais, usuarioId }: { con
             );
           })}
         </div>
+        {etiquetas.length > 0 && (
+          <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-0.5 neotec-scroll-x" aria-label="Filtrar por etiqueta do WhatsApp">
+            {etiquetas.map((e) => {
+              const ativa = etiquetaFiltro === e.id;
+              return (
+                <button key={e.id} type="button" onClick={() => setEtiquetaFiltro(ativa ? null : e.id)} aria-pressed={ativa}
+                  className={cn("flex h-6 shrink-0 items-center gap-1 rounded-full border px-2 text-[11px] font-medium transition-colors", ativa ? "border-foreground text-foreground" : "border-transparent bg-secondary text-muted-foreground hover:text-foreground")}>
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: corEtiqueta(e.cor) }} />{e.nome}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {lista.length === 0 ? (
@@ -145,6 +167,15 @@ export function ConversasList({ conversas: conversasIniciais, usuarioId }: { con
                         </span>
                       )}
                     </div>
+                    {(etiquetasPorConversa[conversa.id]?.length ?? 0) > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {etiquetasPorConversa[conversa.id].map((id) => etiquetaPorId.get(id)).filter((e): e is EtiquetaWhatsapp => !!e).map((e) => (
+                          <span key={e.id} className="flex items-center gap-1 rounded-full px-1.5 text-[10px] text-foreground/80" style={{ backgroundColor: `${corEtiqueta(e.cor)}33` }}>
+                            <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: corEtiqueta(e.cor) }} />{e.nome}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </Link>
               </li>

@@ -371,9 +371,15 @@ export async function criarAparelhoRapidoVendaAction(input: {
   try {
     const supabase = await createClient();
 
-    // Busca produto existente com esse nome exato — evita duplicar
-    // "iPhone 13" toda vez que alguém vende um.
-    const { data: produtoExistente } = await supabase.from("produtos").select("id, nome").ilike("nome", input.modeloNome.trim()).maybeSingle();
+    // Busca produto existente com esse nome (sem diferenciar maiúscula/
+    // acento/espaço) — evita duplicar "iPhone 13" toda vez que alguém vende
+    // um. Antes era .ilike().maybeSingle(): se já existissem dois "iPhone 14"
+    // o maybeSingle dava erro, voltava vazio e criava MAIS um duplicado.
+    const { normalizarNomeModelo } = await import("@/utils/modelo");
+    const alvo = normalizarNomeModelo(input.modeloNome);
+    const { data: candidatos } = await supabase.from("produtos").select("id, nome, categoria").eq("status", "ativo");
+    const iguais = (candidatos ?? []).filter((p) => normalizarNomeModelo(p.nome) === alvo);
+    const produtoExistente = iguais.find((p) => p.categoria === input.categoria) ?? iguais[0] ?? null;
 
     let produtoId: string;
     if (produtoExistente) {

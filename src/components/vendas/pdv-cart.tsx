@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { solicitarAprovacaoDescontoAction, listarMinhasAprovacoesConcedidasAction } from "@/services/vendas/aprovacoes-desconto.actions";
 import { finalizarVendaPDVAction, buscarSaldoCashbackAction, listarTradeInsAprovadosClienteAction } from "@/services/vendas/pdv.actions";
 import { criarClienteAction } from "@/services/clientes/clientes.actions";
+import { CATEGORIAS_APARELHO } from "@/utils/modelo";
+import { PricingEngine, type ModoJuros, type TaxaParcela } from "@/services/precificacao/pricing-engine";
 import { criarAparelhoRapidoVendaAction } from "@/services/estoque/estoque.actions";
 import { formatCurrency, getInitials } from "@/utils";
 import type { PdvItemValues, PdvVendaValues, PdvPagamentoValues } from "@/services/vendas/pdv.schema";
@@ -31,9 +33,10 @@ interface PdvCartProps {
   produtos: Produto[];
   aparelhos: AparelhoComProduto[];
   indicadores: Indicador[];
+  precificacao?: { modoJuros: ModoJuros; descontoPixPercentual: number; taxas: TaxaParcela[] };
 }
 
-export function PdvCart({ clientes: clientesIniciais, produtos, aparelhos, indicadores }: PdvCartProps) {
+export function PdvCart({ clientes: clientesIniciais, produtos, aparelhos, indicadores, precificacao }: PdvCartProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
@@ -156,6 +159,16 @@ export function PdvCart({ clientes: clientesIniciais, produtos, aparelhos, indic
   const subtotal = useMemo(() => itens.reduce((acc, i) => acc + i.valor * i.quantidade, 0), [itens]);
   const total = Math.max(0, subtotal - desconto - cashbackUtilizado - tradeInValor);
 
+  // Crédito: até 18x, com o valor a passar na maquininha calculado pelo MESMO
+  // motor da proposta (tabela de taxas de Configurações → Parcelamento).
+  const [parcelas, setParcelas] = useState<number>(1);
+  const opcoesCartao = useMemo(() => {
+    if (!precificacao || total <= 0) return [];
+    const engine = new PricingEngine(precificacao.taxas, { modoJuros: precificacao.modoJuros, descontoPixPercentual: precificacao.descontoPixPercentual });
+    return engine.calcular(total).parcelas;
+  }, [precificacao, total]);
+  const opcaoCartao = opcoesCartao.find((o) => o.numero === parcelas) ?? null;
+
   function adicionarAparelho(aparelho: AparelhoComProduto) {
     setItens((prev) => [
       ...prev,
@@ -238,6 +251,7 @@ export function PdvCart({ clientes: clientesIniciais, produtos, aparelhos, indic
         cliente_id: clienteId || undefined,
         forma_pagamento: formaPagamento as PdvVendaValues["forma_pagamento"],
         pagamentos: pagamentosParaEnviar,
+        parcelas: formaPagamento === "cartao_credito" && opcaoCartao ? parcelas : undefined,
         desconto,
         garantia_dias: garantiaDias > 0 ? garantiaDias : undefined,
         indicador_id: indicadorId || undefined,
@@ -383,7 +397,10 @@ export function PdvCart({ clientes: clientesIniciais, produtos, aparelhos, indic
             {mostrarCadastroAparelho && modoVenda === "aparelho" && (
               <div className="flex flex-col gap-2 rounded-md border border-border p-3">
                 <div className="grid grid-cols-2 gap-2">
-                  <Input placeholder="Modelo (ex: iPhone 13)" value={novoAparelhoModelo} onChange={(e) => setNovoAparelhoModelo(e.target.value)} />
+                  <Input placeholder="Modelo (ex: iPhone 13)" list="pdv-modelos-catalogo" autoComplete="off" value={novoAparelhoModelo} onChange={(e) => setNovoAparelhoModelo(e.target.value)} />
+                  <datalist id="pdv-modelos-catalogo">
+                    {Array.from(new Set(produtos.filter((p) => CATEGORIAS_APARELHO.has(p.categoria)).map((p) => p.nome))).map((nome) => <option key={nome} value={nome} />)}
+                  </datalist>
                   <Select value={novoAparelhoCategoria} onValueChange={setNovoAparelhoCategoria}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -541,6 +558,33 @@ export function PdvCart({ clientes: clientesIniciais, produtos, aparelhos, indic
                 </button>
               ))}
             </div>
+
+            {formaPagamento === "cartao_credito" && (
+              <div className="mt-2 flex flex-col gap-2 rounded-lg border border-border p-2.5">
+                {opcoesCartao.length === 0 ? (
+                  <p className="text-[11px] text-warning-text">{total <= 0 ? "Adicione itens para ver as parcelas." : "Tabela de taxas não configurada — cadastre em Configurações → Parcelamento."}</p>
+                ) : (
+                  <>
+                    <label className="text-[11px] font-medium text-muted-foreground">Parcelas na maquininha (até {Math.max(...opcoesCartao.map((o) => o.numero))}x)</label>
+                    <Select value={String(parcelas)} onValueChange={(v) => setParcelas(Number(v))}>
+                      <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {opcoesCartao.map((o) => (
+                          <SelectItem key={o.numero} value={String(o.numero)}>
+                            {o.numero}x de {formatCurrency(o.valorParcela)} — total {formatCurrency(o.valorTotal)}{o.temJuros ? "" : " (sem juros)"}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    {opcaoCartao && (
+                      <p className="rounded-md bg-secondary px-2 py-1.5 text-xs text-foreground">
+                        Passar na maquininha: <strong className="neotec-dado">{formatCurrency(opcaoCartao.valorTotal)}</strong> em {opcaoCartao.numero}x
+                      </p>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
 
             {formaPagamento === "misto" && (
               <div className="mt-2 flex flex-col gap-2 rounded-lg border border-border p-2.5">

@@ -28,12 +28,26 @@ export async function criarPedidoLojaAction(input: {
   telefoneContato: string;
   itens: ItemPedidoLojaInput[];
   origemFechamento: "whatsapp" | "pagamento_online";
+  /** Entrega em mãos (cidade até 150 km de Araguari) ou retirada na loja. */
+  tipoEntrega?: "retirada" | "entrega";
+  cidadeEntrega?: string;
+  bairroEntrega?: string;
+  enderecoEntrega?: string;
+  /** Como pretende pagar NA ENTREGA/RETIRADA — nada é cobrado online. */
+  pagamentoPrevisto?: string;
 }): Promise<ActionResult<{ pedidoId: string }>> {
   if (!input.nomeContato.trim() || !input.telefoneContato.trim()) {
     return { success: false, error: "Informe nome e telefone" };
   }
   if (input.itens.length === 0) {
     return { success: false, error: "Carrinho vazio" };
+  }
+
+  if (input.tipoEntrega === "entrega") {
+    const { cidadeAtendida } = await import("./cidades-entrega");
+    if (!input.cidadeEntrega || !cidadeAtendida(input.cidadeEntrega)) {
+      return { success: false, error: "Escolha uma das cidades atendidas (até 150 km de Araguari) ou a retirada na loja" };
+    }
   }
 
   try {
@@ -47,6 +61,11 @@ export async function criarPedidoLojaAction(input: {
         telefone_contato: input.telefoneContato.replace(/\D/g, ""),
         valor_total: valorTotal,
         origem_fechamento: input.origemFechamento,
+        tipo_entrega: input.tipoEntrega ?? "retirada",
+        cidade_entrega: input.tipoEntrega === "entrega" ? input.cidadeEntrega ?? null : null,
+        bairro_entrega: input.tipoEntrega === "entrega" ? input.bairroEntrega?.trim() || null : null,
+        endereco_entrega: input.tipoEntrega === "entrega" ? input.enderecoEntrega?.trim() || null : null,
+        observacao: input.pagamentoPrevisto ? `Pagamento na ${input.tipoEntrega === "entrega" ? "entrega" : "retirada"}: ${input.pagamentoPrevisto}` : null,
       })
       .select("id")
       .single();

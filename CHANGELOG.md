@@ -4,6 +4,28 @@ Todas as mudancas relevantes do projeto, por fase de desenvolvimento.
 
 # Changelog - Neotec OS
 
+## [Fase 273/274] - Modelo no cadastro, 18x, site sem checkout, troca e etiquetas do WhatsApp
+
+- **Adicionar aparelho**: o campo "Modelo" virou busca por digitação (só
+  aparelhos, sem perfume/acessório, sem nomes repetidos). Corrigido o bug que
+  criava modelo duplicado no cadastro rápido do PDV (`ilike().maybeSingle()`
+  falhava quando já havia dois "iPhone 14" e criava mais um).
+- **Maquininha até 18x**: a tabela de taxas aceita 13x a 18x (e desligar
+  parcelas). A proposta já usa todas as parcelas cadastradas; o PDV ganhou a
+  escolha de parcelas no crédito com o valor a passar na maquininha (mesmo
+  motor da proposta). Migração `fase273_parcelas_venda_e_18x.sql` guarda
+  parcelas e valor cobrado na venda (a venda funciona mesmo sem ela).
+- **Site**: sem checkout/link de pagamento. O carrinho reserva o pedido pelo
+  WhatsApp com entrega em mãos (51 cidades até 150 km de Araguari) ou retirada
+  na loja, e pagamento na hora. Nova página `/loja/entrega` com mapa e busca
+  de cidade; `/loja/checkout` redireciona ao carrinho.
+- **Avaliação de troca (site)**: duas formas (vamos até você / na loja), resumo
+  do que o cliente informou e envio direto pelo WhatsApp.
+- **Etiquetas do WhatsApp Business**: espelhadas na Comunicação (filtro e
+  etiquetar pela conversa) e no CRM (tag gêmea no card; etiqueta pode mover o
+  card de etapa). Migração `fase274_etiquetas_whatsapp.sql`; exige a versão
+  nova do `whatsapp-bridge`. Configuração em Configurações → Etiquetas do WhatsApp.
+
 ## [Fase 269] - Auditoria 360°: segurança, integridade da Comunicação e redesign dos três pilares
 
 Relatório completo, achados priorizados (P0–P3), decisões de módulos, testes e
