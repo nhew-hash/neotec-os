@@ -35,6 +35,12 @@ describe("catálogo de venda", () => {
     expect(t).not.toMatch(/\d+x de/);
   });
 
+  it("com condições do motor, o texto mostra Pix e parcela sem juros (não o preço base)", () => {
+    const t = textoDoItem([item({ nome: "iPhone 11 Pro", preco: 1500, condicoes: { pix: 1512.89, cartao: 1681.05, parcelas: 12, valorParcela: 140.09 } })]);
+    expect(t).toMatch(/R\$\s1\.512,89 no Pix ou 12x de R\$\s140,09 sem juros/);
+    expect(t).not.toMatch(/R\$\s1\.500,00/);
+  });
+
   it("parâmetro de itens: ida e volta, lacrado incluso, ignora lixo", () => {
     const p = paramItensProposta([{ tipo: "aparelho", id: U1, vaiParaProposta: true }, { tipo: "lacrado", id: U2, vaiParaProposta: false }]);
     expect(p).toBe(`aparelho:${U1}`);

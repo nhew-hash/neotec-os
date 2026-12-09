@@ -30,7 +30,7 @@ export const OPCOES_COMPRA_TROCA: OpcaoCompraTroca[] = [
     titulo: "Vamos até você",
     resumo: "Levamos o iPhone novo, avaliamos o seu na hora e você paga só a diferença",
     descricao:
-      "Um vendedor da Neotec vai até você (cidades a até 150 km de Araguari) com o iPhone escolhido. Avaliamos seu aparelho ali mesmo, na sua frente, e você paga só a diferença — Pix, dinheiro ou cartão em até 18x na maquininha. Nada de link de pagamento nem de despachar aparelho.",
+      "Um vendedor da Neotec vai até você (cidades a até 150 km de Araguari) com o iPhone escolhido. Avaliamos seu aparelho ali mesmo, na sua frente, e você paga só a diferença — Pix, dinheiro ou cartão em até 12x sem juros (ou 18x com juros) na maquininha. Nada de link de pagamento nem de despachar aparelho.",
   },
   {
     id: "presencial",

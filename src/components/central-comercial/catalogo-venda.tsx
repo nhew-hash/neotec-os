@@ -134,9 +134,20 @@ export function CatalogoVenda({ itens, clienteId, conversaId, onInserir, compact
                     ))}
                   </p>
                   {ofereceBateriaNova(i.bateria) && (
-                    <p className="text-[11px] text-muted-foreground">Ou com bateria nova 100%: {formatCurrency(i.preco + VALOR_BATERIA_NOVA)}</p>
+                    <p className="text-[11px] text-muted-foreground">Bateria nova 100%: +{formatCurrency(VALOR_BATERIA_NOVA)}</p>
                   )}
-                  <p className="mt-auto pt-1 text-base font-semibold tabular-nums">{formatCurrency(i.preco)}</p>
+                  {i.condicoes ? (
+                    <div className="mt-auto pt-1">
+                      <p className="text-base font-semibold tabular-nums">{formatCurrency(i.condicoes.pix)} <span className="text-xs font-normal text-success-text">no Pix</span></p>
+                      <p className="text-[11px] tabular-nums text-muted-foreground">
+                        {i.condicoes.parcelas != null && i.condicoes.valorParcela != null && i.condicoes.parcelas > 1
+                          ? <>{i.condicoes.parcelas}x de {formatCurrency(i.condicoes.valorParcela)} sem juros ({formatCurrency(i.condicoes.cartao)})</>
+                          : <>{formatCurrency(i.condicoes.cartao)} no cartão</>}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="mt-auto pt-1 text-base font-semibold tabular-nums">{formatCurrency(i.preco)}</p>
+                  )}
                   <div className="flex items-center gap-1 pt-1">
                     <Button type="button" variant="outline" size="sm" className="h-8 flex-1 px-2 text-xs" onClick={() => copiar([i], chave(i))}>
                       {copiado === chave(i) ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}{copiado === chave(i) ? "Copiado" : rotuloCopiar}

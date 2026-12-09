@@ -11,7 +11,7 @@ function revalidar() {
 }
 
 export async function atualizarConfigPrecificacaoAction(
-  input: Partial<Pick<ConfiguracaoPrecificacao, "modo_juros" | "desconto_pix_percentual" | "cashback_percentual_padrao" | "whatsapp_notificacao_staff">>
+  input: Partial<Pick<ConfiguracaoPrecificacao, "modo_juros" | "desconto_pix_percentual" | "parcelas_sem_juros_ate" | "cashback_percentual_padrao" | "whatsapp_notificacao_staff">>
 ): Promise<ActionResult> {
   const auth = await exigirCargo(["admin"]);
   if (!auth.permitido) return { success: false, error: auth.erro };

@@ -9,7 +9,7 @@ export async function buscarConfigPrecificacao(): Promise<ConfiguracaoPrecificac
   return data;
 }
 
-export async function atualizarConfigPrecificacao(input: Partial<Pick<ConfiguracaoPrecificacao, "modo_juros" | "desconto_pix_percentual">>): Promise<void> {
+export async function atualizarConfigPrecificacao(input: Partial<Pick<ConfiguracaoPrecificacao, "modo_juros" | "desconto_pix_percentual" | "parcelas_sem_juros_ate">>): Promise<void> {
   const supabase = await createClient();
   const { data: linha } = await supabase.from("configuracoes_precificacao").select("id").maybeSingle();
   if (!linha) throw new Error("Configuração não encontrada");
@@ -50,6 +50,7 @@ export async function obterPricingEngine(): Promise<PricingEngine> {
   const configEngine: ConfigPrecificacao = {
     modoJuros: config?.modo_juros ?? "repassar_juros",
     descontoPixPercentual: config?.desconto_pix_percentual ?? 0,
+    parcelasSemJurosAte: config?.parcelas_sem_juros_ate ?? null,
   };
   const taxasEngine: TaxaParcela[] = taxas.filter((t) => t.ativo).map((t) => ({ parcela: t.parcela, taxaPercentual: t.taxa_percentual }));
 

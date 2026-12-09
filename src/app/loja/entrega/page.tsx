@@ -12,7 +12,7 @@ const PASSOS = [
   { icone: MessageCircle, titulo: "Escolha e reserve", texto: "Monte o pedido no site e mande pelo WhatsApp. O aparelho fica reservado no seu nome." },
   { icone: Handshake, titulo: "A gente vai até você", texto: "Combinamos dia e horário e um vendedor da Neotec leva o aparelho em mãos. Ou você retira na loja." },
   { icone: ShieldCheck, titulo: "Confira antes de pagar", texto: "Liga, testa, confere bateria e IMEI. Só depois de tudo certo você paga." },
-  { icone: CreditCard, titulo: "Pague na hora", texto: "Pix, dinheiro ou cartão em até 18x na maquininha. Nada de link de pagamento." },
+  { icone: CreditCard, titulo: "Pague na hora", texto: "Pix, dinheiro ou cartão: até 12x sem juros (ou até 18x com juros) na maquininha. Nada de link de pagamento." },
 ];
 
 export default function EntregaPage() {

@@ -21,7 +21,7 @@ export const revalidate = 0;
 const DESTAQUES_LACRADO = [
   { icon: ShieldCheck, texto: "Produto novo, lacrado de fábrica, com garantia Apple." },
   { icon: FileText, texto: "Acompanha comprovante de compra." },
-  { icon: Wallet, texto: "Até 18x no cartão, pago na hora da entrega." },
+  { icon: Wallet, texto: "Até 12x sem juros no cartão (ou 18x com juros), pago na hora da entrega." },
   { icon: MapPin, texto: "Retirada grátis na loja em Araguari." },
   { icon: Truck, texto: "Ou entrega em mãos em até 150 km de Araguari." },
 ];

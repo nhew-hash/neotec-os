@@ -5,6 +5,8 @@
  */
 import { formatarCapacidade, semAcento } from "./itens-busca";
 
+const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
 export type TipoItemCatalogo = "aparelho" | "produto" | "lacrado";
 
 export interface ItemCatalogo {
@@ -25,6 +27,31 @@ export interface ItemCatalogo {
   quantidade: number;
   /** Aparelho que está fisicamente na loja (não no fornecedor): aparece primeiro. */
   naLoja?: boolean;
+  /** Preço que o cliente paga, calculado pelo PricingEngine (o `preco` acima é o base cadastrado). */
+  condicoes?: CondicoesItem | null;
+}
+
+export interface CondicoesItem {
+  pix: number;
+  /** Preço no cartão (até `parcelas`x sem juros). */
+  cartao: number;
+  /** Maior parcela sem juros (ex.: 12) e o valor dela; null se não houver. */
+  parcelas: number | null;
+  valorParcela: number | null;
+}
+
+/** Condições de pagamento de um preço base, a partir do resultado do PricingEngine. */
+export function condicoesDoPreco(r: { precoPix: number; precoVitrine: number; parcelas: { numero: number; valorParcela: number; temJuros: boolean }[] }): CondicoesItem {
+  const maior = r.parcelas.filter((p) => !p.temJuros).sort((a, b) => b.numero - a.numero)[0] ?? null;
+  return { pix: r.precoPix, cartao: r.precoVitrine, parcelas: maior?.numero ?? null, valorParcela: maior?.valorParcela ?? null };
+}
+
+/** "R$ 2.168 no Pix ou 12x de R$ 200,70 sem juros" — ou só o preço, se não houver condições. */
+export function textoCondicoes(i: Pick<ItemCatalogo, "preco" | "condicoes">): string {
+  const c = i.condicoes;
+  if (!c) return brl(i.preco);
+  const parcela = c.parcelas != null && c.valorParcela != null && c.parcelas > 1 ? ` ou ${c.parcelas}x de ${brl(c.valorParcela)} sem juros` : ` ou ${brl(c.cartao)} no cartão`;
+  return `${brl(c.pix)} no Pix${parcela}`;
 }
 
 export const GRUPOS_CATALOGO = [
@@ -82,18 +109,16 @@ export function filtrarCatalogo(itens: ItemCatalogo[], f: { texto?: string; grup
   return lista;
 }
 
-const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
 /**
- * Texto curto para o WhatsApp. Usa só o preço cadastrado e diz que condições
- * (Pix, parcelas, troca) saem na proposta — não promete parcela que o motor não calculou.
+ * Texto curto para o WhatsApp. Pix e parcela vêm do PricingEngine (`condicoes`);
+ * sem elas, mostra só o preço cadastrado — nunca promete parcela que o motor não calculou.
  * Sem link da loja virtual (decisão do dono): a venda da Central é da loja física.
  */
 export function textoDoItem(itens: ItemCatalogo[]): string {
   const linhas: string[] = [itens.length > 1 ? "Separei estas opções pra você 👇" : "Olha essa opção 👇", ""];
   for (const i of itens) {
     linhas.push(`📱 *${i.nome}*${i.detalhes.length ? ` — ${i.detalhes.join(" · ")}` : ""}`);
-    linhas.push(`💰 ${brl(i.preco)}`);
+    linhas.push(`💰 ${textoCondicoes(i)}`);
     linhas.push("");
   }
   linhas.push("Parcelamos no cartão e aceitamos seu aparelho na troca. Quer que eu monte a proposta?");

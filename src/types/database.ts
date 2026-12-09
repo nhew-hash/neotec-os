@@ -1119,6 +1119,7 @@ export interface ConfiguracaoPrecificacao {
   loja_id: string;
   modo_juros: "repassar_juros" | "embutir_juros";
   desconto_pix_percentual: number;
+  parcelas_sem_juros_ate: number;
   cashback_percentual_padrao: number;
   whatsapp_notificacao_staff: string | null;
   gateway_referencia: string;

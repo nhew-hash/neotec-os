@@ -9,6 +9,8 @@ import type { DestaquePrecoLoja } from "@/services/precificacao/precificacao-pub
  * aparece bem menor, do lado.
  */
 export function DestaquePreco({ destaque }: { destaque: DestaquePrecoLoja }) {
+  const comJuros = destaque.parcelas.filter((p) => p.temJuros).map((p) => p.numero);
+  const maiorComJuros = comJuros.length ? Math.max(...comJuros) : null;
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2 rounded-2xl bg-success/10 px-4 py-3">
@@ -33,8 +35,30 @@ export function DestaquePreco({ destaque }: { destaque: DestaquePrecoLoja }) {
           <p className="text-sm text-foreground">
             Até <span className="font-bold text-primary">{destaque.maiorParcelaSemJuros}x de {formatCurrency(destaque.valorDaMaiorParcelaSemJuros)}</span>
             <span className="ml-1 font-semibold text-primary">sem juros</span>
+            {maiorComJuros && <span className="block text-xs text-muted-foreground">ou até {maiorComJuros}x com juros</span>}
           </p>
         </div>
+      )}
+
+      {destaque.parcelas.length > 1 && (
+        <details className="group rounded-xl border border-black/[0.06] px-3 py-2">
+          <summary className="cursor-pointer list-none text-xs font-medium text-primary group-open:mb-2">
+            Ver todas as parcelas no cartão <span className="group-open:hidden">▾</span><span className="hidden group-open:inline">▴</span>
+          </summary>
+          <table className="w-full text-xs tabular-nums">
+            <tbody>
+              {destaque.parcelas.map((p) => (
+                <tr key={p.numero} className="border-b border-black/[0.04] last:border-0">
+                  <td className="py-1 pr-2 text-foreground">{p.numero}x de {formatCurrency(p.valorParcela)}</td>
+                  <td className={p.temJuros ? "py-1 text-right text-muted-foreground" : "py-1 text-right font-medium text-success-text"}>
+                    {p.temJuros ? `com juros · total ${formatCurrency(p.valorTotal)}` : "sem juros"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-[11px] text-muted-foreground">Parcelamento na maquininha, na hora da entrega ou retirada.</p>
+        </details>
       )}
 
       {destaque.cashbackValor != null && (
