@@ -105,7 +105,9 @@ export function AtendimentoGuiado({ itens, clienteInicial, onMontarProposta }: {
           {rotulo && <span className="text-[11px] font-semibold uppercase tracking-wide text-primary">{rotulo}</span>}
           <span className="block truncate text-sm font-medium">{item.nome}</span>
           <span className="block truncate text-xs text-muted-foreground">{item.detalhes.join(" · ")}</span>
-          <span className="block text-sm font-semibold tabular-nums">{formatCurrency(item.preco)}</span>
+          <span className="block text-sm font-semibold tabular-nums">
+            {item.condicoes ? <>{formatCurrency(item.condicoes.pix)} <span className="text-xs font-normal text-success-text">no Pix</span>{item.condicoes.parcelas != null && item.condicoes.valorParcela != null && item.condicoes.parcelas > 1 && <span className="ml-1 text-xs font-normal text-muted-foreground">ou {item.condicoes.parcelas}x de {formatCurrency(item.condicoes.valorParcela)}</span>}</> : formatCurrency(item.preco)}
+          </span>
         </span>
         <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2", sel ? "border-primary bg-primary text-white" : "border-black/20")}>{sel && <Check className="h-3.5 w-3.5" aria-hidden />}</span>
       </button>

@@ -155,7 +155,7 @@ export default function CarrinhoPage() {
           <select value={pagamento} onChange={(e) => setPagamento(e.target.value)} className="h-11 rounded-xl border border-black/[0.08] bg-white px-3 text-sm">
             <option>Pix</option>
             <option>Dinheiro</option>
-            <option>Cartão de crédito (até 18x na maquininha)</option>
+            <option>Cartão de crédito (até 12x sem juros, ou 18x com juros)</option>
             <option>Cartão de débito</option>
             <option>Ainda não sei</option>
           </select>

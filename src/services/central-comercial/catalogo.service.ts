@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import { FILTRO_APARELHO_VENDAVEL } from "@/services/estoque/filtro-vendavel";
 import { slugify } from "@/services/lacrados/slugify";
-import { detalhesDoAparelho, fotoPrincipalPorGrupo, grupoDaCategoria, type ItemCatalogo } from "./catalogo";
+import { obterPricingEnginePublico } from "@/services/precificacao/precificacao-publico.service";
+import { condicoesDoPreco, detalhesDoAparelho, fotoPrincipalPorGrupo, grupoDaCategoria, type ItemCatalogo } from "./catalogo";
 import { formatarCapacidade } from "./itens-busca";
 
 const CATEGORIAS_FORA = ["iphone", "android", "peca"]; // aparelho vende por unidade (vem de `aparelhos`); peça é consumo interno
@@ -93,7 +94,13 @@ export async function listarCatalogoVenda(): Promise<ItemCatalogo[]> {
 
   // Aparelho que já está NA LOJA vem primeiro (pedido do dono): é o que sai
   // na hora; os de fornecedor vêm depois, em ordem de nome e preço.
-  return [...itensAparelho, ...itensLacrado, ...itensProduto].sort(
+  const itens = [...itensAparelho, ...itensLacrado, ...itensProduto].sort(
     (a, b) => Number(Boolean(b.naLoja)) - Number(Boolean(a.naLoja)) || a.nome.localeCompare(b.nome, "pt-BR") || a.preco - b.preco
   );
+
+  // O `preco` é o base cadastrado; a vendedora vê (e manda) o que o cliente
+  // paga de verdade: Pix e parcela sem juros, do mesmo motor da loja e da proposta.
+  const engine = await obterPricingEnginePublico().catch(() => null);
+  if (engine) for (const i of itens) i.condicoes = condicoesDoPreco(engine.calcular(i.preco));
+  return itens;
 }

@@ -31,6 +31,8 @@ export interface DestaquePrecoLoja {
   maiorParcelaSemJuros: number | null; // null = nenhuma parcela sem juros disponível
   valorDaMaiorParcelaSemJuros: number | null;
   cashbackValor: number | null; // null = sem cashback configurado pra esse item
+  /** Todas as parcelas do cartão (1x até a última cadastrada), com e sem juros — pra tabelinha do site. */
+  parcelas: { numero: number; valorParcela: number; valorTotal: number; temJuros: boolean }[];
 }
 
 /**
@@ -86,5 +88,6 @@ export async function calcularDestaquePrecoLoja(precoVenda: number, precoLiquido
     maiorParcelaSemJuros: maior?.numero ?? null,
     valorDaMaiorParcelaSemJuros: maior?.valorParcela ?? null,
     cashbackValor,
+    parcelas: parcelas.map((p) => ({ numero: p.numero, valorParcela: p.valorParcela, valorTotal: p.valorTotal, temJuros: p.temJuros })),
   };
 }
