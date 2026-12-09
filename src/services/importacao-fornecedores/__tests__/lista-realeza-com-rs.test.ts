@@ -48,5 +48,7 @@ describe("Realeza com preço em R$ e travessão", () => {
     const nomes = new Set(r.resultado?.itens.map((i) => i.modeloCanonico));
     expect(nomes).toEqual(new Set(["Apple Watch SE 2 44mm", "Apple Watch SE 3 40mm", "Apple Watch Series 11 42mm", "Apple Watch Series 11 46mm", "Apple Watch Series 12 42mm", "Apple Watch Ultra 3 49mm"]));
     expect(r.resultado?.itens.some((i) => i.cor === "Não informada")).toBe(false);
+    // "42mm" não pode virar a cor "Mm"
+    expect(r.resultado?.itens.filter((i) => /^mm$/i.test(i.cor))).toEqual([]);
   });
 });

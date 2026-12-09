@@ -9,6 +9,8 @@ import { gerarFollowupsAutomaticosProstec, verificarTaxaOptOutProstec, recalcula
 import { executarReguaCobranca } from "@/services/crediario/crediario.service";
 import { avaliarBloqueiosAutomaticosNeoLoc } from "@/services/neoloc/avaliar-bloqueios";
 import { avisarRetornosVencidos } from "@/services/push/push.service";
+import { expirarListasVencidas } from "@/services/importacao-fornecedores/aplicacao.service";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * Chamada pelo Vercel Cron (ver vercel.json) — nunca pelo navegador.
@@ -52,10 +54,11 @@ export async function GET(request: NextRequest) {
   const reguaCobranca = await rodar("reguaCobranca", executarReguaCobranca);
   const neolocBloqueios = await rodar("neolocBloqueios", avaliarBloqueiosAutomaticosNeoLoc);
   const retornosAvisados = await rodar("retornosNoCelular", avisarRetornosVencidos);
+  const listasVencidas = await rodar("listasFornecedorVencidas", () => expirarListasVencidas(createAdminClient()));
 
   const ok = Object.keys(erros).length === 0;
   return NextResponse.json(
-    { ok, ...(resultado ?? {}), retiradas, perguntasExpiradas, followupsAutomaticos, sugestoesComerciais, followupsProstec, circuitBreakerOptOut, nextBestAction, reguaCobranca, neolocBloqueios, retornosAvisados, erros },
+    { ok, ...(resultado ?? {}), retiradas, perguntasExpiradas, followupsAutomaticos, sugestoesComerciais, followupsProstec, circuitBreakerOptOut, nextBestAction, reguaCobranca, neolocBloqueios, retornosAvisados, listasVencidas, erros },
     { status: ok ? 200 : 500 },
   );
 }

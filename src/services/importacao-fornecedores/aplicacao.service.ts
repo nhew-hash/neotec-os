@@ -696,9 +696,15 @@ async function reafirmarItemAtivo(admin: Admin, item: ItemArmazenado): Promise<v
     // ativas de novo (é exatamente isso que zerava as 55 variantes).
     await aplicarOfertaLacrado(admin, item, linha.variante_lacrado_id);
   } else if (linha.produto_id) {
-    const { error } = await admin.from("produtos").update({ visivel_loja: true }).eq("id", linha.produto_id);
+    // Reaplica a regra de lucro ATUAL (se a regra mudou, o preço acompanha
+    // na próxima lista, mesmo sem o fornecedor mudar o preço dele).
+    const precoVenda = await calcularPrecoVenda(admin, item);
+    const { error } = await admin.from("produtos")
+      .update(precoVenda === null ? { visivel_loja: false } : { visivel_loja: true, preco_venda: precoVenda })
+      .eq("id", linha.produto_id);
     if (error) throw new Error(`Falha ao reafirmar visibilidade do produto: ${error.message}`);
   } else if (linha.aparelho_ids?.length) {
+    await atualizarPrecoAparelhosSeminovo(admin, linha.aparelho_ids, item);
     const { error } = await admin
       .from("aparelhos")
       .update({ disponivel_loja_virtual: true })
@@ -722,4 +728,91 @@ async function reafirmarItemAtivo(admin: Admin, item: ItemArmazenado): Promise<v
       if (erroProduto) throw new Error(`Falha ao reafirmar visibilidade do produto pai (seminovo): ${erroProduto.message}`);
     }
   }
+}
+
+// ============================================================================
+// Manutenção: preços com a regra atual e listas vencidas
+// ============================================================================
+
+/**
+ * Recalcula o preço de venda de TUDO que está ativo nas listas com as
+ * regras de lucro atuais. Usar quando a regra muda (senão o preço novo só
+ * entra quando cada fornecedor manda a próxima lista).
+ */
+export async function reprecificarItensAtivos(admin: Admin): Promise<{ itens: number }> {
+  const { data, error } = await admin.from("import_itens_ativos").select("*").eq("ativo", true);
+  if (error) throw new Error(`Falha ao carregar itens ativos: ${error.message}`);
+  const itens = ((data ?? []) as LinhaItemAtivo[]).map(linhaParaItemArmazenado);
+  for (const item of itens) await atualizarPrecoItem(admin, item.id, item, item.precoFornecedor);
+  return { itens: itens.length };
+}
+
+/** Lista sem atualização há mais que isso é considerada vencida. */
+export const DIAS_VALIDADE_LISTA = 3;
+
+/**
+ * Fornecedor que parou de mandar lista (ou o grupo parou de chegar) não pode
+ * continuar com aparelho "disponível" no site e no catálogo: o GOAT ficou um
+ * mês parado em 05/11 e seguia aparecendo. Tira da venda tudo de uma lista
+ * (fornecedor + tipo) que não foi aplicada nos últimos dias. Não apaga nada:
+ * quando a lista voltar, a importação reativa o que continuar nela.
+ * Também desliga oferta de lacrado que não tem mais item ativo por trás.
+ */
+export async function expirarListasVencidas(admin: Admin, dias = DIAS_VALIDADE_LISTA): Promise<{ listas: string[]; aparelhos: number; ofertas: number; produtos: number }> {
+  const limite = new Date(Date.now() - dias * 86_400_000).toISOString();
+  const { data: execucoes, error } = await admin.from("import_execucoes").select("fornecedor, tipo_lista, created_at").eq("aplicado", true);
+  if (error) throw new Error(`Falha ao ler histórico de listas: ${error.message}`);
+  const ultima = new Map<string, string>();
+  for (const e of execucoes ?? []) {
+    const chave = `${e.fornecedor}|${e.tipo_lista}`;
+    if (!ultima.has(chave) || (ultima.get(chave) as string) < e.created_at) ultima.set(chave, e.created_at);
+  }
+
+  const { data: ativos, error: erroAtivos } = await admin
+    .from("import_itens_ativos").select("fornecedor, tipo_lista, aparelho_ids, variante_lacrado_id, produto_id").eq("ativo", true);
+  if (erroAtivos) throw new Error(`Falha ao ler itens ativos: ${erroAtivos.message}`);
+
+  const listas = new Set<string>();
+  const aparelhoIds: string[] = [];
+  const produtoIds: string[] = [];
+  const ofertasVencidas: { variante: string; fornecedor: string; tipo: string }[] = [];
+  const ofertasValidas = new Set<string>();
+  for (const i of ativos ?? []) {
+    const chave = `${i.fornecedor}|${i.tipo_lista}`;
+    const vencida = (ultima.get(chave) ?? "") < limite;
+    if (i.variante_lacrado_id && !vencida) ofertasValidas.add(`${i.variante_lacrado_id}|${chave}`);
+    if (!vencida) continue;
+    listas.add(chave);
+    if (i.aparelho_ids?.length) aparelhoIds.push(...i.aparelho_ids);
+    else if (i.variante_lacrado_id) ofertasVencidas.push({ variante: i.variante_lacrado_id, fornecedor: i.fornecedor, tipo: i.tipo_lista });
+    else if (i.produto_id) produtoIds.push(i.produto_id);
+  }
+
+  let aparelhos = 0;
+  for (let k = 0; k < aparelhoIds.length; k += 200) {
+    const { data: r, error: e } = await admin.from("aparelhos").update({ disponivel_loja_virtual: false })
+      .in("id", aparelhoIds.slice(k, k + 200)).eq("status", "disponivel").eq("disponivel_loja_virtual", true).select("id");
+    if (e) throw new Error(`Falha ao tirar aparelhos de lista vencida: ${e.message}`);
+    aparelhos += r?.length ?? 0;
+  }
+  let produtos = 0;
+  // Produto com estoque próprio na loja continua visível (mesmo nome pode ser da loja e do fornecedor).
+  const { data: saldos } = produtoIds.length
+    ? await admin.from("vw_produtos_saldo").select("produto_id, saldo").in("produto_id", produtoIds)
+    : { data: [] as { produto_id: string; saldo: number }[] };
+  const comSaldo = new Set((saldos ?? []).filter((x) => Number(x.saldo) > 0).map((x) => x.produto_id));
+  const produtosOcultar = produtoIds.filter((id) => !comSaldo.has(id));
+  if (produtosOcultar.length) {
+    const { data: r, error: e } = await admin.from("produtos").update({ visivel_loja: false }).in("id", produtosOcultar).eq("visivel_loja", true).select("id");
+    if (e) throw new Error(`Falha ao ocultar produtos de lista vencida: ${e.message}`);
+    produtos = r?.length ?? 0;
+  }
+
+  // Ofertas: de lista vencida, ou "órfãs" (sem item ativo por trás).
+  const { data: ofertasAtivas } = await admin.from("import_lacrados_ofertas").select("variante_id, fornecedor, tipo_lista").eq("ativa", true);
+  const desligar = (ofertasAtivas ?? []).filter((o) => !ofertasValidas.has(`${o.variante_id}|${o.fornecedor}|${o.tipo_lista}`));
+  for (const o of ofertasVencidas) if (!desligar.some((d) => d.variante_id === o.variante && d.fornecedor === o.fornecedor && d.tipo_lista === o.tipo)) desligar.push({ variante_id: o.variante, fornecedor: o.fornecedor, tipo_lista: o.tipo });
+  for (const o of desligar) await desativarOfertaLacrado(admin, o.variante_id, o.fornecedor, o.tipo_lista);
+
+  return { listas: [...listas], aparelhos, ofertas: desligar.length, produtos };
 }

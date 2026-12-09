@@ -323,7 +323,8 @@ function semPalavrasDeModelo(texto: string): string {
   for (const palavra of PALAVRAS_MODELO_GENERICAS) {
     limpo = limpo.replace(new RegExp(`\\b${palavra}\\b`, "gi"), " ");
   }
-  return limpo.replace(/\bgb\b/gi, " ").replace(/\d+\s*(?:g|gb|tb)\b/gi, " ");
+  // "42mm" do Apple Watch: sem isto, o "mm" virava a cor ("Mm").
+  return limpo.replace(/\bgb\b/gi, " ").replace(/\d+\s*(?:g|gb|tb|mm)\b/gi, " ").replace(/\bmm\b/gi, " ");
 }
 
 /** Extrai texto "sobrando" numa linha depois de remover modelo/spec/cor/preço/emoji/termos permitidos. */

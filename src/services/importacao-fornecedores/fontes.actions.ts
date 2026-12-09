@@ -3,6 +3,9 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { ActionResult } from "@/types";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { exigirCargo } from "@/lib/auth/exigir-cargo";
+import { expirarListasVencidas, reprecificarItensAtivos } from "./aplicacao.service";
 
 export interface FonteImportacao {
   id: string;
@@ -131,5 +134,29 @@ export async function obterDetalheExecucaoAction(id: string): Promise<ActionResu
     return { success: true, data: data as DetalheExecucao };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : "Erro ao carregar detalhe" };
+  }
+}
+
+/**
+ * Botão "Recalcular preços e limpar listas velhas": aplica a regra de lucro
+ * atual em tudo que está nas listas e tira da venda o que é de lista vencida
+ * (sem atualização há mais de 3 dias) ou de oferta de lacrado sem item por trás.
+ */
+export async function recalcularPrecosListasAction(): Promise<ActionResult<{ itens: number; listasVencidas: string[]; aparelhosRetirados: number; ofertasDesligadas: number; produtosOcultos: number }>> {
+  const auth = await exigirCargo(["admin", "gerente"]);
+  if (!auth.permitido) return { success: false, error: auth.erro };
+  try {
+    const admin = createAdminClient();
+    const vencidas = await expirarListasVencidas(admin);
+    const { itens } = await reprecificarItensAtivos(admin);
+    revalidatePath("/estoque/importacao-fornecedores");
+    revalidatePath("/central-comercial/catalogo");
+    revalidatePath("/loja", "layout");
+    return {
+      success: true,
+      data: { itens, listasVencidas: vencidas.listas, aparelhosRetirados: vencidas.aparelhos, ofertasDesligadas: vencidas.ofertas, produtosOcultos: vencidas.produtos },
+    };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "Erro ao recalcular" };
   }
 }

@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { atualizarFonteAction, obterDetalheExecucaoAction, type DetalheExecucao, type ExecucaoImportacao, type FonteImportacao } from "@/services/importacao-fornecedores/fontes.actions";
+import { atualizarFonteAction, recalcularPrecosListasAction, obterDetalheExecucaoAction, type DetalheExecucao, type ExecucaoImportacao, type FonteImportacao } from "@/services/importacao-fornecedores/fontes.actions";
 
 const NOMES_TIPO_LISTA: Record<string, string> = {
   goat_completa: "Lista completa",
@@ -187,6 +187,37 @@ function LinhaExecucao({ execucao }: { execucao: ExecucaoImportacao }) {
   );
 }
 
+function RecalcularPrecos() {
+  const [pending, startTransition] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  function rodar() {
+    setMsg(null);
+    startTransition(async () => {
+      const r = await recalcularPrecosListasAction();
+      if (!r.success) return setMsg(r.error);
+      const d = r.data;
+      setMsg(
+        `${d.itens} item(ns) com preço recalculado.` +
+          (d.listasVencidas.length ? ` Listas vencidas: ${d.listasVencidas.map((l) => l.replace("|", " · ")).join(", ")}.` : "") +
+          ` Retirados da venda: ${d.aparelhosRetirados} aparelho(s), ${d.ofertasDesligadas} oferta(s) de lacrado, ${d.produtosOcultos} produto(s).`
+      );
+    });
+  }
+  return (
+    <Card>
+      <CardHeader><CardTitle>Preços e listas velhas</CardTitle></CardHeader>
+      <CardContent className="flex flex-col gap-2 text-sm">
+        <p className="text-muted-foreground">
+          Aplica a regra de lucro atual em tudo que está nas listas e tira da venda o que é de lista sem atualização há mais de 3 dias.
+          Isso também roda sozinho todo dia, e cada lista nova já usa a regra atual.
+        </p>
+        <Button size="sm" className="w-fit" disabled={pending} onClick={rodar}>{pending ? "Recalculando..." : "Recalcular agora"}</Button>
+        {msg && <p className="text-muted-foreground">{msg}</p>}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function ImportacaoFornecedoresPanel({
   fontesIniciais,
   execucoesIniciais,
@@ -196,6 +227,7 @@ export function ImportacaoFornecedoresPanel({
 }) {
   return (
     <div className="flex flex-col gap-6">
+      <RecalcularPrecos />
       <Card>
         <CardHeader>
           <CardTitle>Fontes (grupos do WhatsApp)</CardTitle>
