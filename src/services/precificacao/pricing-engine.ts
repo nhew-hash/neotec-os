@@ -8,6 +8,8 @@ export interface TaxaParcela {
 export interface ConfigPrecificacao {
   modoJuros: ModoJuros;
   descontoPixPercentual: number;
+  /** Só no modo embutir_juros: maior parcela "sem juros". As acima dela têm juros repassados. Ausente = todas sem juros. */
+  parcelasSemJurosAte?: number | null;
 }
 
 export interface OpcaoParcelaCalculada {
@@ -43,6 +45,9 @@ export interface ResultadoPrecificacao {
  * "sem juros" pro cliente, porque a taxa já está embutida no preço,
  * não importa em quantas vezes ele escolha pagar.
  *   precoVitrine = precoLiquidoDesejado / (1 - maiorTaxa/100)
+ * Com `parcelasSemJurosAte` (ex: 12), a "maior taxa" é a maior até
+ * 12x; de 13x pra cima o cliente paga com juros, calculado como no
+ * repassar_juros, e a loja recebe o mesmo líquido.
  *
  * MODO "repassar_juros": cada forma de pagamento tem seu PRÓPRIO
  * preço, calculado pra que a loja receba o mesmo líquido desejado
@@ -67,8 +72,14 @@ export class PricingEngine {
     return this.taxas.find((t) => t.parcela === parcela)?.taxaPercentual ?? 0;
   }
 
+  private semJuros(parcela: number): boolean {
+    const limite = this.config.parcelasSemJurosAte;
+    return limite == null || limite <= 0 || parcela <= limite;
+  }
+
+  /** Maior taxa entre as parcelas sem juros — é ela que vai embutida no preço de vitrine. */
   private maiorTaxaParcelamento(): number {
-    const taxasParcelamento = this.taxas.filter((t) => t.parcela >= 1).map((t) => t.taxaPercentual);
+    const taxasParcelamento = this.taxas.filter((t) => t.parcela >= 1 && this.semJuros(t.parcela)).map((t) => t.taxaPercentual);
     return taxasParcelamento.length > 0 ? Math.max(...taxasParcelamento) : 0;
   }
 
@@ -94,7 +105,7 @@ export class PricingEngine {
     const parcelasDisponiveis = this.taxas.filter((t) => t.parcela >= 1).sort((a, b) => a.parcela - b.parcela);
 
     const parcelas: OpcaoParcelaCalculada[] = parcelasDisponiveis.map((t) => {
-      if (this.config.modoJuros === "embutir_juros") {
+      if (this.config.modoJuros === "embutir_juros" && this.semJuros(t.parcela)) {
         return {
           numero: t.parcela,
           valorParcela: precoVitrine / t.parcela,
@@ -109,7 +120,8 @@ export class PricingEngine {
         numero: t.parcela,
         valorParcela: valorTotal / t.parcela,
         valorTotal,
-        temJuros: t.taxaPercentual > taxaPix, // referência simples: se a taxa dessa parcela é maior que a do Pix, tem juros embutido no valor cobrado
+        // No embutir_juros, só chega aqui parcela acima do limite sem juros: tem juros de verdade.
+        temJuros: this.config.modoJuros === "embutir_juros" ? valorTotal > precoVitrine + 0.005 : t.taxaPercentual > taxaPix, // referência simples: se a taxa dessa parcela é maior que a do Pix, tem juros embutido no valor cobrado
         taxaAplicada: t.taxaPercentual,
         recebimentoLiquido: precoLiquidoDesejado,
       };

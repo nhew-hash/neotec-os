@@ -13,6 +13,7 @@ export function PrecificacaoPanel({ config: configInicial, taxas: taxasIniciais 
   const router = useRouter();
   const [modoJuros, setModoJuros] = useState(configInicial.modo_juros);
   const [descontoPix, setDescontoPix] = useState(configInicial.desconto_pix_percentual);
+  const [semJurosAte, setSemJurosAte] = useState(configInicial.parcelas_sem_juros_ate ?? 12);
   const [cashbackPercentual, setCashbackPercentual] = useState(configInicial.cashback_percentual_padrao);
   const [whatsappStaff, setWhatsappStaff] = useState(configInicial.whatsapp_notificacao_staff ?? "");
   const [taxas, setTaxas] = useState(taxasIniciais);
@@ -40,7 +41,7 @@ export function PrecificacaoPanel({ config: configInicial, taxas: taxasIniciais 
     alternarTaxaParcelamentoAction(id, ativo).then(() => router.refresh());
   }
 
-  function salvarConfig(input: Partial<Pick<ConfiguracaoPrecificacao, "modo_juros" | "desconto_pix_percentual" | "cashback_percentual_padrao" | "whatsapp_notificacao_staff">>) {
+  function salvarConfig(input: Partial<Pick<ConfiguracaoPrecificacao, "modo_juros" | "desconto_pix_percentual" | "parcelas_sem_juros_ate" | "cashback_percentual_padrao" | "whatsapp_notificacao_staff">>) {
     atualizarConfigPrecificacaoAction(input).then(() => router.refresh());
   }
 
@@ -55,10 +56,10 @@ export function PrecificacaoPanel({ config: configInicial, taxas: taxasIniciais 
   const resultado = useMemo(() => {
     const engine = new PricingEngine(
       taxas.filter((t) => t.ativo).map((t) => ({ parcela: t.parcela, taxaPercentual: t.taxa_percentual })),
-      { modoJuros, descontoPixPercentual: descontoPix }
+      { modoJuros, descontoPixPercentual: descontoPix, parcelasSemJurosAte: semJurosAte }
     );
     return engine.calcular(simuladorPreco, simuladorCusto || null);
-  }, [taxas, modoJuros, descontoPix, simuladorPreco, simuladorCusto]);
+  }, [taxas, modoJuros, descontoPix, semJurosAte, simuladorPreco, simuladorCusto]);
 
   const taxaPix = taxas.find((t) => t.parcela === 0);
   const taxasParcelas = taxas.filter((t) => t.parcela >= 1).sort((a, b) => a.parcela - b.parcela);
@@ -77,6 +78,13 @@ export function PrecificacaoPanel({ config: configInicial, taxas: taxasIniciais 
               <input type="radio" checked={modoJuros === "embutir_juros"} onChange={() => { setModoJuros("embutir_juros"); salvarConfig({ modo_juros: "embutir_juros" }); }} className="accent-primary" />
               Embutir juros no preço (oferece parcelamento "sem juros" pro cliente)
             </label>
+            {modoJuros === "embutir_juros" && (
+              <div className="flex items-center gap-2 text-sm">
+                <span className="text-muted-foreground">Sem juros até</span>
+                <Input type="number" min={1} max={18} step={1} value={semJurosAte} onChange={(e) => setSemJurosAte(Number(e.target.value) || 1)} onBlur={(e) => salvarConfig({ parcelas_sem_juros_ate: Math.min(18, Math.max(1, Math.round(Number(e.target.value) || 12))) })} className="w-20" />
+                <span className="text-muted-foreground">x — acima disso o cliente paga com juros</span>
+              </div>
+            )}
           </CardContent>
         </Card>
 

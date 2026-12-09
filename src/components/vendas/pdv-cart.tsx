@@ -33,7 +33,7 @@ interface PdvCartProps {
   produtos: Produto[];
   aparelhos: AparelhoComProduto[];
   indicadores: Indicador[];
-  precificacao?: { modoJuros: ModoJuros; descontoPixPercentual: number; taxas: TaxaParcela[] };
+  precificacao?: { modoJuros: ModoJuros; descontoPixPercentual: number; parcelasSemJurosAte?: number | null; taxas: TaxaParcela[] };
 }
 
 export function PdvCart({ clientes: clientesIniciais, produtos, aparelhos, indicadores, precificacao }: PdvCartProps) {
@@ -164,7 +164,7 @@ export function PdvCart({ clientes: clientesIniciais, produtos, aparelhos, indic
   const [parcelas, setParcelas] = useState<number>(1);
   const opcoesCartao = useMemo(() => {
     if (!precificacao || total <= 0) return [];
-    const engine = new PricingEngine(precificacao.taxas, { modoJuros: precificacao.modoJuros, descontoPixPercentual: precificacao.descontoPixPercentual });
+    const engine = new PricingEngine(precificacao.taxas, { modoJuros: precificacao.modoJuros, descontoPixPercentual: precificacao.descontoPixPercentual, parcelasSemJurosAte: precificacao.parcelasSemJurosAte });
     return engine.calcular(total).parcelas;
   }, [precificacao, total]);
   const opcaoCartao = opcoesCartao.find((o) => o.numero === parcelas) ?? null;

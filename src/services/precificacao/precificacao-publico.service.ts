@@ -13,6 +13,7 @@ export async function obterPricingEnginePublico(): Promise<PricingEngine> {
   const configEngine: ConfigPrecificacao = {
     modoJuros: (configLinha?.modo_juros as ConfigPrecificacao["modoJuros"]) ?? "repassar_juros",
     descontoPixPercentual: configLinha?.desconto_pix_percentual ?? 0,
+    parcelasSemJurosAte: configLinha?.parcelas_sem_juros_ate ?? null,
   };
 
   const taxasEngine: TaxaParcela[] = (taxas ?? []).map((t: { parcela: number; taxa_percentual: number }) => ({
@@ -51,6 +52,7 @@ export async function calcularDestaquePrecoLoja(precoVenda: number, precoLiquido
   const configEngine: ConfigPrecificacao = {
     modoJuros: (configLinha?.modo_juros as ConfigPrecificacao["modoJuros"]) ?? "repassar_juros",
     descontoPixPercentual: configLinha?.desconto_pix_percentual ?? 0,
+    parcelasSemJurosAte: configLinha?.parcelas_sem_juros_ate ?? null,
   };
   const taxasEngine: TaxaParcela[] = (taxasRaw ?? []).map((t: { parcela: number; taxa_percentual: number }) => ({
     parcela: t.parcela,

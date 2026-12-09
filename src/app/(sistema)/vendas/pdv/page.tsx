@@ -12,6 +12,7 @@ export default async function PdvPage() {
   const precificacao = {
     modoJuros: config?.modo_juros ?? ("repassar_juros" as const),
     descontoPixPercentual: config?.desconto_pix_percentual ?? 0,
+    parcelasSemJurosAte: config?.parcelas_sem_juros_ate ?? null,
     taxas: taxas.filter((t) => t.ativo).map((t) => ({ parcela: t.parcela, taxaPercentual: Number(t.taxa_percentual) })),
   };
 
