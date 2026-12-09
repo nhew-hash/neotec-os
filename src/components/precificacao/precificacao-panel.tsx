@@ -92,7 +92,7 @@ export function PrecificacaoPanel({ config: configInicial, taxas: taxasIniciais 
           <CardHeader><CardTitle>Desconto Pix</CardTitle></CardHeader>
           <CardContent>
             <div className="flex items-center gap-2">
-              <Input type="number" step="0.1" value={descontoPix} onChange={(e) => setDescontoPix(Number(e.target.value) || 0)} onBlur={(e) => salvarConfig({ desconto_pix_percentual: Number(e.target.value) || 0 })} className="w-24" />
+              <Input type="number" step="0.01" value={descontoPix} onChange={(e) => setDescontoPix(Number(e.target.value) || 0)} onBlur={(e) => salvarConfig({ desconto_pix_percentual: Number(e.target.value) || 0 })} className="w-24" />
               <span className="text-sm text-muted-foreground">% de desconto pra quem paga no Pix</span>
             </div>
           </CardContent>
