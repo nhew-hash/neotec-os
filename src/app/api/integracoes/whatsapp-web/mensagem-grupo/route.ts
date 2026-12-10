@@ -76,7 +76,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, ignorado: "autor_nao_permitido" });
     }
 
-    if (body.tipo !== "texto" || !body.conteudo) {
+    // Lista pode vir como foto/documento com o texto na LEGENDA (o Bridge já
+    // manda a legenda em `conteudo`). Só não tem texto quando o conteúdo é o
+    // marcador "[imagem]"/"[documento]" ou vazio; áudio nunca é lista.
+    const semTexto = !body.conteudo?.trim() || /^\[\w+\]$/.test(body.conteudo.trim()) || body.tipo === "audio";
+    if (semTexto) {
       return NextResponse.json({ ok: true, ignorado: "sem_texto" });
     }
 
