@@ -132,11 +132,11 @@ export async function testarNotificacaoAction(): Promise<ActionResult<{ enviados
 // ---------------------------------------------------------------------------
 
 const contextoSchema = z.object({
-  contextoTipo: z.enum(["os", "trade_in", "aparelho"]),
+  contextoTipo: z.enum(["os", "trade_in", "aparelho", "crediario"]),
   contextoId: z.string().uuid(),
 });
 
-const TABELA_CONTEXTO: Record<ContextoCaptura, string> = { os: "ordens_servico", trade_in: "avaliacoes_trade_in", aparelho: "aparelhos" };
+const TABELA_CONTEXTO: Record<ContextoCaptura, string> = { os: "ordens_servico", trade_in: "avaliacoes_trade_in", aparelho: "aparelhos", crediario: "ci_atendimentos" };
 
 /** Confere, com a RLS de quem pediu, que o registro existe e a pessoa enxerga. */
 async function contextoExiste(supabase: Awaited<ReturnType<typeof createClient>>, tipo: ContextoCaptura, id: string): Promise<boolean> {

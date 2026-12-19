@@ -1,17 +1,19 @@
 /** Regras puras da captura pelo celular (sem banco) — usadas no servidor e no navegador. */
 
 export type TipoCaptura = "fotos" | "imei";
-export type ContextoCaptura = "os" | "trade_in" | "aparelho";
+export type ContextoCaptura = "os" | "trade_in" | "aparelho" | "crediario";
 
 export const ROTULO_CONTEXTO: Record<ContextoCaptura, string> = {
   os: "Ordem de serviço",
   trade_in: "Avaliação de troca",
   aparelho: "Aparelho do estoque",
+  crediario: "Crediário (aparelho usado do cliente)",
 };
 
 export function rotaDoContexto(tipo: ContextoCaptura, id: string): string {
   if (tipo === "os") return `/assistencia/${id}`;
   if (tipo === "trade_in") return `/trade-in/${id}`;
+  if (tipo === "crediario") return `/crediario/atendimentos/${id}`;
   return `/estoque/aparelhos/${id}`;
 }
 

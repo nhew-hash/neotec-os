@@ -21,6 +21,8 @@ export const ROTAS_PUBLICAS = [
   "/api/loja",
   "/impressao",
   "/pre-analise",
+  // Crediário: o cliente autoriza a consulta de crédito pelo link (token único por atendimento).
+  "/autorizar-credito",
   "/api/impressao",
   "/api/whatsapp/webhook",
   "/api/integracoes/whatsapp-web",
