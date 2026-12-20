@@ -26,3 +26,12 @@ describe("isRotaPublica", () => {
     expect(isRotaPublica("/")).toBe(true);
   });
 });
+
+describe("funis de captação são públicos", () => {
+  it("as três páginas abrem sem login, e só elas", () => {
+    expect(isRotaPublica("/iphone-boleto")).toBe(true);
+    expect(isRotaPublica("/quero-meu-iphone")).toBe(true);
+    expect(isRotaPublica("/troque-seu-iphone")).toBe(true);
+    expect(isRotaPublica("/iphone-boleto-admin")).toBe(false);
+  });
+});
