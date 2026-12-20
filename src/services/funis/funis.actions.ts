@@ -6,9 +6,19 @@ import { linkWhatsappComercial } from "@/config/whatsapp-comercial";
 import type { ActionResult } from "@/types";
 import { boletoAtendeRequisito, leadQualificado, mensagemWhatsapp, MENSAGEM_SEM_REQUISITO_BOLETO, normalizarTelefoneBR, NOME_FUNIL, tituloCardCrm, type RespostasFunil } from "./funis";
 import { leadFunilSchema } from "./funis.schema";
+import { instituicaoPorUtm } from "@/config/neotec-empresas";
 
 /** Mesma pessoa reenviando o mesmo funil nesse intervalo atualiza o lead em vez de duplicar. */
 const JANELA_REENVIO_MIN = 30;
+
+/** Colunas da Fase 283 — se a migration ainda não rodou no banco, o lead é salvo sem elas (nunca perde o lead). */
+const COLUNAS_FASE283 = ["instituicao", "vinculo_instituicao", "meta_campaign_id", "meta_adset_id", "meta_ad_id", "primeira_visita_em", "campanha_origem", "instituicao_origem"];
+function semColunasFase283<T extends Record<string, unknown>>(linha: T): T {
+  const copia = { ...linha };
+  for (const c of COLUNAS_FASE283) delete copia[c];
+  return copia;
+}
+const colunaInexistente = (e: { code?: string } | null) => e?.code === "42703" || e?.code === "PGRST204";
 
 function origemCrm(utmSource: string | null | undefined): "instagram" | "outros" {
   const s = (utmSource ?? "").toLowerCase();
@@ -41,6 +51,9 @@ export async function enviarLeadFunilAction(input: unknown): Promise<ActionResul
   const qualificado = leadQualificado(lead);
   const whatsappUrl = linkWhatsappComercial(mensagemWhatsapp(lead, nome));
   const a = dados.atribuicao ?? {};
+  // Neotec Empresas: instituição vem SÓ da UTM (último clique; se não houver, do primeiro toque).
+  const instituicao = instituicaoPorUtm(a.utmCampaign, a.utmContent) ?? instituicaoPorUtm(a.primeiraUtmCampaign, a.primeiraUtmContent);
+  const campanhaOrigem = instituicao ? "neotec_empresas" : (a.utmCampaign ?? null);
 
   try {
     const admin = createAdminClient();
@@ -63,18 +76,27 @@ export async function enviarLeadFunilAction(input: unknown): Promise<ActionResul
       fbclid: a.fbclid ?? null,
       pagina: a.pagina ?? null,
       sessao_uid: a.sessaoUid ?? null,
+      instituicao: instituicao?.slug ?? null,
+      vinculo_instituicao: instituicao ? (dados.vinculoInstituicao ?? null) : null,
+      meta_campaign_id: a.campaignId ?? null,
+      meta_adset_id: a.adsetId ?? null,
+      meta_ad_id: a.adId ?? null,
+      primeira_visita_em: a.primeiraVisitaEm ?? a.capturadaEm ?? null,
       consentimento_em: new Date().toISOString(),
       updated_at: new Date().toISOString(),
     };
 
     if (recente) {
-      const { error } = await admin.from("leads_funil").update(linha).eq("id", recente.id);
+      let { error } = await admin.from("leads_funil").update(linha).eq("id", recente.id);
+      if (colunaInexistente(error)) ({ error } = await admin.from("leads_funil").update(semColunasFase283(linha)).eq("id", recente.id));
       if (error) throw new Error(error.message);
       return { success: true, data: { id: recente.id, whatsappUrl, qualificado } };
     }
 
-    const { data: criado, error } = await admin.from("leads_funil").insert({ ...linha, status: qualificado ? "qualificado" : "novo" }).select("id").single();
-    if (error) throw new Error(error.message);
+    const status = qualificado ? "qualificado" : "novo";
+    let { data: criado, error } = await admin.from("leads_funil").insert({ ...linha, status }).select("id").single();
+    if (colunaInexistente(error)) ({ data: criado, error } = await admin.from("leads_funil").insert({ ...semColunasFase283(linha), status }).select("id").single());
+    if (error || !criado) throw new Error(error?.message ?? "lead não criado");
 
     // CRM: cliente pelo telefone (mesmo formato de clientes.whatsapp) + card na etapa "Lead".
     // Falha aqui não perde o lead — ele já está salvo e aparece na tela de leads.
@@ -90,13 +112,17 @@ export async function enviarLeadFunilAction(input: unknown): Promise<ActionResul
       const { data: etapa } = await admin.from("crm_etapas").select("id").eq("ativa", true).order("ordem").limit(1).maybeSingle();
       let cardId: string | null = null;
       if (clienteId && etapa) {
-        const { data: card } = await admin.from("crm_cards").insert({
+        const dadosCard = {
           cliente_id: clienteId,
           etapa_id: etapa.id,
-          titulo: tituloCardCrm(lead, nome),
+          titulo: instituicao ? `[Neotec Empresas · ${instituicao.nome}] ${tituloCardCrm(lead, nome)}` : tituloCardCrm(lead, nome),
           origem: origemCrm(a.utmSource),
+          campanha_origem: campanhaOrigem,
+          instituicao_origem: instituicao?.slug ?? null,
           proxima_acao: "Chamar no WhatsApp e agendar a visita presencial",
-        }).select("id").maybeSingle();
+        };
+        let { data: card, error: eCard } = await admin.from("crm_cards").insert(dadosCard).select("id").maybeSingle();
+        if (colunaInexistente(eCard)) ({ data: card } = await admin.from("crm_cards").insert(semColunasFase283(dadosCard)).select("id").maybeSingle());
         cardId = card?.id ?? null;
       }
       await admin.from("leads_funil").update({ cliente_id: clienteId, crm_card_id: cardId }).eq("id", criado.id);
@@ -109,7 +135,7 @@ export async function enviarLeadFunilAction(input: unknown): Promise<ActionResul
       const { data: config } = await admin.from("configuracoes_precificacao").select("whatsapp_notificacao_staff").limit(1).maybeSingle();
       if (config?.whatsapp_notificacao_staff) {
         const { enviarTexto } = await import("@/services/whatsapp/whatsapp.api");
-        await enviarTexto(config.whatsapp_notificacao_staff, `🔔 Novo lead — ${NOME_FUNIL[lead.funil]}${qualificado ? " (qualificado)" : ""}\n\n${mensagemWhatsapp(lead, nome)}\n\nWhatsApp: ${telefone}${a.utmCampaign ? `\nCampanha: ${a.utmCampaign}` : ""}`);
+        await enviarTexto(config.whatsapp_notificacao_staff, `🔔 Novo lead — ${NOME_FUNIL[lead.funil]}${qualificado ? " (qualificado)" : ""}\n\n${mensagemWhatsapp(lead, nome)}\n\nWhatsApp: ${telefone}${instituicao ? `\nOrigem: anúncio Neotec Empresas · ${instituicao.nome}${dados.vinculoInstituicao ? ` (disse: ${dados.vinculoInstituicao})` : ""}` : a.utmCampaign ? `\nCampanha: ${a.utmCampaign}` : ""}`);
       }
     } catch (err) {
       console.error("[funis] Falha ao avisar a equipe sobre o lead:", err);
@@ -131,7 +157,7 @@ export async function enviarLeadFunilAction(input: unknown): Promise<ActionResul
           fbc: a.fbc ?? null,
           fbp: a.fbp ?? null,
         },
-        customData: { content_name: NOME_FUNIL[lead.funil], lead_qualificado: qualificado },
+        customData: { content_name: NOME_FUNIL[lead.funil], lead_qualificado: qualificado, ...(instituicao ? { campanha: "neotec_empresas", origem_anuncio: instituicao.slug } : {}) },
       });
     } catch (err) {
       console.error("[funis] Falha ao enviar Lead pra CAPI:", err);

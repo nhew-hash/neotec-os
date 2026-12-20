@@ -188,6 +188,12 @@ export async function criarVendaPDV(input: PdvVendaValues, usuarioId: string): P
     }
   }
 
+  // Fase 283: liga a venda ao lead do funil (anúncios) e avisa a Conversions API. Nunca trava o caixa.
+  if (input.cliente_id) {
+    const { vincularVendaAoLeadFunil } = await import("@/services/funis/funis-venda.service");
+    await vincularVendaAoLeadFunil({ vendaId: venda.id, clienteId: input.cliente_id, valor: valorTotal });
+  }
+
   await supabase.rpc("registrar_lancamento_financeiro", {
     p_tipo: "entrada",
     p_categoria: "Venda",

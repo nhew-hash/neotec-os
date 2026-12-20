@@ -19,6 +19,14 @@ const atribuicao = z.object({
   fbp: z.string().max(200).nullish(),
   sessaoUid: z.string().max(100).nullish(),
   pagina: z.string().max(500).nullish(),
+  // Fase 283 — ids do Meta na URL do anúncio e datas da visita
+  campaignId: z.string().regex(/^\d{1,30}$/).nullish(),
+  adsetId: z.string().regex(/^\d{1,30}$/).nullish(),
+  adId: z.string().regex(/^\d{1,30}$/).nullish(),
+  capturadaEm: z.string().datetime().nullish(),
+  primeiraVisitaEm: z.string().datetime().nullish(),
+  primeiraUtmCampaign: z.string().max(200).nullish(),
+  primeiraUtmContent: z.string().max(200).nullish(),
 }).partial();
 
 const base = {
@@ -28,6 +36,8 @@ const base = {
   /** Mesmo id do evento Lead no Pixel do navegador (deduplicação com a CAPI). */
   eventId: z.string().uuid(),
   atribuicao: atribuicao.optional(),
+  /** Pergunta opcional (Neotec Empresas): "Você trabalha ou estuda nesta instituição?" — não é comprovação de vínculo. */
+  vinculoInstituicao: z.enum(["trabalho", "estudo", "ambos", "outro"]).nullish(),
 };
 
 export const leadFunilSchema = z.discriminatedUnion("funil", [
