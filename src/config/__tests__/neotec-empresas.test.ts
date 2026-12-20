@@ -4,10 +4,11 @@ import { montarLinhasPainel } from "@/services/marketing/neotec-empresas.painel"
 import { leadFunilSchema } from "@/services/funis/funis.schema";
 
 describe("Neotec Empresas — origens", () => {
-  it("tem 12 instituições com slug e ordem únicos", () => {
-    expect(INSTITUICOES_NEOTEC_EMPRESAS).toHaveLength(12);
-    expect(new Set(INSTITUICOES_NEOTEC_EMPRESAS.map((i) => i.slug)).size).toBe(12);
-    expect(INSTITUICOES_NEOTEC_EMPRESAS.map((i) => i.ordem)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  it("tem 9 instituições com slug e ordem únicos (Selecta, Roises Conselho e Total Service retiradas)", () => {
+    expect(INSTITUICOES_NEOTEC_EMPRESAS).toHaveLength(9);
+    expect(new Set(INSTITUICOES_NEOTEC_EMPRESAS.map((i) => i.slug)).size).toBe(9);
+    expect(INSTITUICOES_NEOTEC_EMPRESAS.map((i) => i.ordem)).toEqual([1, 2, 5, 7, 8, 9, 10, 11, 12]);
+    expect(instituicaoPorUtm("neotec_empresas", "selecta")).toBeNull();
   });
 
   it("só reconhece a instituição na campanha neotec_empresas", () => {
@@ -20,7 +21,7 @@ describe("Neotec Empresas — origens", () => {
 
   it("monta URL rastreável individual para cada anúncio", () => {
     const urls = INSTITUICOES_NEOTEC_EMPRESAS.map((i) => urlAnuncioNeotecEmpresas(i.slug));
-    expect(new Set(urls).size).toBe(12);
+    expect(new Set(urls).size).toBe(9);
     expect(urls[0]).toBe("https://neotecbrasil.com/quero-meu-iphone?utm_source=meta&utm_medium=paid_social&utm_campaign=neotec_empresas&utm_content=mataboi");
   });
 

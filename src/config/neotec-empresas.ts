@@ -1,5 +1,5 @@
 /**
- * Campanha NEOTEC EMPRESAS (Fase 283) — 12 anúncios, um por instituição de
+ * Campanha NEOTEC EMPRESAS (Fase 283) — 9 anúncios, um por instituição de
  * Araguari, todos levando ao funil /quero-meu-iphone com UTMs próprias.
  *
  * IMPORTANTE: a instituição aqui é só a ORIGEM PUBLICITÁRIA (de qual anúncio
@@ -17,7 +17,7 @@ export const ROTA_FUNIL_NEOTEC_EMPRESAS = "/quero-meu-iphone";
 export const DOMINIO_SITE = "https://neotecbrasil.com";
 
 export interface InstituicaoCampanha {
-  /** 1..12 — também vai no nome do conjunto/anúncio no Meta ("NE | 01 | ..."). */
+  /** Número fixo (01..12, com 03, 04 e 06 retirados em 20/12) — vai no nome do anúncio no Meta ("NE | 01 | ..."). */
   ordem: number;
   /** Valor de utm_content. */
   slug: string;
@@ -32,10 +32,7 @@ export interface InstituicaoCampanha {
 export const INSTITUICOES_NEOTEC_EMPRESAS: readonly InstituicaoCampanha[] = [
   { ordem: 1, slug: "mataboi", nome: "Mataboi", pasta: "01-MATABOI" },
   { ordem: 2, slug: "santalucia", nome: "Frigorífico Santa Lúcia", pasta: "02-SANTA-LUZIA", aliases: ["santaluzia"] },
-  { ordem: 3, slug: "selecta", nome: "CJ Selecta", pasta: "03-SELECTA" },
-  { ordem: 4, slug: "roisesconselho", nome: "Roises Conselho", pasta: "04-ROISES-CONSELHO" },
   { ordem: 5, slug: "maguary", nome: "Maguary", pasta: "05-MAGUARY" },
-  { ordem: 6, slug: "totalservice", nome: "Total Service", pasta: "06-TOTAL-SERVICE" },
   { ordem: 7, slug: "vli", nome: "VLI", pasta: "07-VLI" },
   { ordem: 8, slug: "trebeschi", nome: "Trebeschi", pasta: "08-TREBESCHI" },
   { ordem: 9, slug: "hospitalsagradafamilia", nome: "Hospital Sagrada Família", pasta: "09-HOSPITAL-SAGRADA-FAMILIA", aliases: ["hospitalsagradofamilia"] },

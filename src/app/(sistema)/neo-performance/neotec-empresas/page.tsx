@@ -58,7 +58,7 @@ export default async function NeotecEmpresasPage({ searchParams }: { searchParam
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-display text-xl font-semibold text-foreground">NEOTEC EMPRESAS</h1>
-          <p className="text-sm text-muted-foreground">12 anúncios por instituição de Araguari → funil Quero meu iPhone → CRM → venda. A instituição é a origem do anúncio, não comprovação de vínculo.</p>
+          <p className="text-sm text-muted-foreground">9 anúncios, um por instituição de Araguari → funil Quero meu iPhone → CRM → venda. A instituição é a origem do anúncio, não comprovação de vínculo.</p>
         </div>
         <Link href="/neo-performance" className="text-sm text-primary hover:underline">← Voltar ao Performance</Link>
       </div>
