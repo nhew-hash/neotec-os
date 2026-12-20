@@ -121,7 +121,21 @@ export interface AtribuicaoCapturada {
   utmTerm: string | null;
   fbclid: string | null;
   gclid: string | null;
+  /** Ids que o Meta preenche na URL do anúncio ({{campaign.id}}/{{adset.id}}/{{ad.id}}) — Fase 283. */
+  campaignId?: string | null;
+  adsetId?: string | null;
+  adId?: string | null;
+  /** Quando esta atribuição (último clique) foi capturada. */
+  capturadaEm?: string | null;
 }
+
+/** Primeira visita (primeiro toque) — gravada uma vez só e nunca sobrescrita. */
+export interface PrimeiraVisita extends AtribuicaoCapturada {
+  em: string;
+  pagina: string | null;
+}
+
+const CHAVE_PRIMEIRA_VISITA = "neotec_primeira_visita";
 
 function lerCookie(nome: string): string | null {
   const match = document.cookie.match(new RegExp(`(?:^|; )${nome}=([^;]*)`));
@@ -158,9 +172,32 @@ export function obterAtribuicaoCompleta(): AtribuicaoCapturada {
     utmTerm: params.get("utm_term"),
     fbclid: params.get("fbclid"),
     gclid: params.get("gclid"),
+    campaignId: params.get("campaign_id"),
+    adsetId: params.get("adset_id"),
+    adId: params.get("ad_id"),
+    capturadaEm: new Date().toISOString(),
   };
-  localStorage.setItem(CHAVE_ATRIBUICAO, JSON.stringify(resultado));
+  try {
+    localStorage.setItem(CHAVE_ATRIBUICAO, JSON.stringify(resultado));
+    // Primeiro toque: só grava se ainda não existe (volta ao site não apaga a origem).
+    if (!localStorage.getItem(CHAVE_PRIMEIRA_VISITA)) {
+      const primeira: PrimeiraVisita = { ...resultado, em: resultado.capturadaEm!, pagina: window.location.pathname };
+      localStorage.setItem(CHAVE_PRIMEIRA_VISITA, JSON.stringify(primeira));
+    }
+  } catch {
+    // modo anônimo/sem storage: segue só com a URL atual
+  }
   return resultado;
+}
+
+/** Primeira visita registrada neste navegador (ou null). */
+export function obterPrimeiraVisita(): PrimeiraVisita | null {
+  try {
+    const salvo = localStorage.getItem(CHAVE_PRIMEIRA_VISITA);
+    return salvo ? (JSON.parse(salvo) as PrimeiraVisita) : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

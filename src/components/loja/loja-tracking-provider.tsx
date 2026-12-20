@@ -120,6 +120,18 @@ export function rastrearLead(input: { contentName: string; value?: number }) {
   metaPixelLead(input);
 }
 
+/**
+ * Funis (Fase 283): grava só no rastreamento interno (loja_eventos), SEM
+ * disparar o Pixel — o funil já dispara Lead/Contact no Pixel com eventID
+ * próprio, então chamar rastrearLead/rastrearContact daqui duplicaria.
+ * Alimenta o painel NEOTEC EMPRESAS (cadastros iniciados, conversas, leads).
+ */
+export function rastrearEventoFunil(tipo: "funil_inicio" | "contact" | "lead") {
+  const sessaoUid = localStorage.getItem(CHAVE_SESSAO);
+  if (!sessaoUid) return;
+  void enviar({ tipo, sessaoUid, pagina: window.location.pathname });
+}
+
 /** Contact — clique genérico em "falar no WhatsApp" fora do fluxo de fechamento de pedido (footer, página de erro, etc). */
 export function rastrearContact() {
   const sessaoUid = localStorage.getItem(CHAVE_SESSAO);
