@@ -21,6 +21,10 @@ export const ROTAS_PUBLICAS = [
   "/api/loja",
   "/impressao",
   "/pre-analise",
+  // Funis de captação (tráfego pago Instagram/Facebook) — Fase 282.
+  "/iphone-boleto",
+  "/quero-meu-iphone",
+  "/troque-seu-iphone",
   // Crediário: o cliente autoriza a consulta de crédito pelo link (token único por atendimento).
   "/autorizar-credito",
   "/api/impressao",
