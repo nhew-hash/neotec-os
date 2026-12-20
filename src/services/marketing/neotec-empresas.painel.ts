@@ -45,7 +45,7 @@ export function montarLinhasPainel(e: EntradaPainel): { linhas: LinhaPainel[]; t
   const valorVenda = new Map(e.vendas.map((v) => [v.id, Number(v.valor_total) || 0]));
 
   const linhas = instituicoes.map((inst): LinhaPainel => {
-    const meta = e.meta?.filter((m) => instituicaoPorNomeMeta(m.adsetName)?.slug === inst.slug) ?? null;
+    const meta = e.meta?.filter((m) => (instituicaoPorNomeMeta(m.adName) ?? instituicaoPorNomeMeta(m.adsetName))?.slug === inst.slug) ?? null;
     const soma = (k: keyof InsightMeta) => (meta ? meta.reduce((s, m) => s + (m[k] as number), 0) : null);
     const sessoes = [...sessaoInst.entries()].filter(([, slug]) => slug === inst.slug).map(([uid]) => uid);
     const setSessoes = new Set(sessoes);

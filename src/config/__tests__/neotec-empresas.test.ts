@@ -33,7 +33,7 @@ describe("Neotec Empresas — origens", () => {
 describe("Painel Neotec Empresas", () => {
   it("cruza Meta, visitas, eventos, leads e vendas sem inventar números", () => {
     const { linhas, total } = montarLinhasPainel({
-      meta: [{ adsetId: "1", adsetName: "NE | 01 | MATABOI", gasto: 10, impressoes: 1000, alcance: 800, cliques: 30, cliquesLink: 20 }],
+      meta: [{ adId: "1", adName: "NE | 01 | MATABOI | video", adsetName: "NE | TODAS | 12 instituicoes", gasto: 10, impressoes: 1000, alcance: 800, cliques: 30, cliquesLink: 20 }],
       sessoes: [{ sessao_uid: "a", utm_content: "mataboi" }, { sessao_uid: "b", utm_content: "mataboi" }, { sessao_uid: "c", utm_content: "vli" }],
       eventos: [{ sessao_uid: "a", tipo: "funil_inicio" }, { sessao_uid: "a", tipo: "funil_inicio" }, { sessao_uid: "a", tipo: "contact" }, { sessao_uid: "c", tipo: "funil_inicio" }],
       leads: [{ instituicao: "mataboi", status: "venda", venda_id: "v1" }, { instituicao: "mataboi", status: "novo", venda_id: null }],

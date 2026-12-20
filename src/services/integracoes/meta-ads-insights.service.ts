@@ -9,8 +9,10 @@ import { createHmac } from "crypto";
 
 const GRAPH_API_VERSION = "v21.0";
 
+/** Uma linha por anúncio (o nome do anúncio "NE | 01 | MATABOI" diz a instituição). */
 export interface InsightMeta {
-  adsetId: string;
+  adId: string;
+  adName: string;
   adsetName: string;
   gasto: number;
   impressoes: number;
@@ -21,7 +23,7 @@ export interface InsightMeta {
 
 export type ResultadoInsights =
   | { configurado: false; motivo: string }
-  | { configurado: true; erro?: string; porConjunto: InsightMeta[]; alcanceCampanha: number | null };
+  | { configurado: true; erro?: string; porAnuncio: InsightMeta[]; alcanceCampanha: number | null };
 
 function credenciais() {
   const token = process.env.META_ADS_ACCESS_TOKEN;
@@ -40,7 +42,7 @@ async function buscar(conta: string, params: Record<string, string>, token: stri
   return json.data ?? [];
 }
 
-/** Métricas por conjunto de uma campanha (pelo nome), no período [de, ate] (YYYY-MM-DD). */
+/** Métricas por anúncio de uma campanha (pelo nome), no período [de, ate] (YYYY-MM-DD). */
 export async function obterInsightsCampanha(input: { nomeCampanhaContem: string; de: string; ate: string }): Promise<ResultadoInsights> {
   const c = credenciais();
   if (!c) return { configurado: false, motivo: "Faltam META_ADS_ACCESS_TOKEN e META_ADS_AD_ACCOUNT_ID no ambiente." };
@@ -50,19 +52,19 @@ export async function obterInsightsCampanha(input: { nomeCampanhaContem: string;
     limit: "200",
   };
   try {
-    const [conjuntos, campanha] = await Promise.all([
-      buscar(c.conta, { ...base, level: "adset", fields: "adset_id,adset_name,spend,impressions,reach,clicks,inline_link_clicks" }, c.token, c.prova),
+    const [anuncios, campanha] = await Promise.all([
+      buscar(c.conta, { ...base, level: "ad", fields: "ad_id,ad_name,adset_name,spend,impressions,reach,clicks,inline_link_clicks" }, c.token, c.prova),
       buscar(c.conta, { ...base, level: "campaign", fields: "campaign_id,reach" }, c.token, c.prova),
     ]);
     const n = (v: string | undefined) => (v ? Number(v) || 0 : 0);
     return {
       configurado: true,
-      porConjunto: conjuntos.map((r) => ({
-        adsetId: r.adset_id, adsetName: r.adset_name, gasto: n(r.spend), impressoes: n(r.impressions), alcance: n(r.reach), cliques: n(r.clicks), cliquesLink: n(r.inline_link_clicks),
+      porAnuncio: anuncios.map((r) => ({
+        adId: r.ad_id, adName: r.ad_name, adsetName: r.adset_name, gasto: n(r.spend), impressoes: n(r.impressions), alcance: n(r.reach), cliques: n(r.clicks), cliquesLink: n(r.inline_link_clicks),
       })),
       alcanceCampanha: campanha.length ? campanha.reduce((s, r) => s + n(r.reach), 0) : null,
     };
   } catch (err) {
-    return { configurado: true, erro: err instanceof Error ? err.message : "Erro ao consultar o Meta", porConjunto: [], alcanceCampanha: null };
+    return { configurado: true, erro: err instanceof Error ? err.message : "Erro ao consultar o Meta", porAnuncio: [], alcanceCampanha: null };
   }
 }

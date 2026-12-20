@@ -64,7 +64,7 @@ export async function obterPainelNeotecEmpresas(filtro: { de: string; ate: strin
   });
 
   const { linhas, total } = montarLinhasPainel({
-    meta: insights.configurado && !insights.erro ? insights.porConjunto : null,
+    meta: insights.configurado && !insights.erro ? insights.porAnuncio : null,
     sessoes, eventos, leads: leadsBrutos, vendas, filtroInstituicao: inst?.slug ?? null,
   });
 

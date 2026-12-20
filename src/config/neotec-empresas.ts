@@ -68,7 +68,7 @@ export function instituicaoPorSlug(slug: string | null | undefined): Instituicao
   return INSTITUICOES_NEOTEC_EMPRESAS.find((i) => i.slug === c || i.aliases?.includes(c)) ?? null;
 }
 
-/** Instituição pelo nome do conjunto/anúncio no Meta ("NE | 01 | MATABOI ..."). */
+/** Instituição pelo nome do anúncio no Meta ("NE | 01 | MATABOI ..."). Campanha usa 1 conjunto com 12 anúncios. */
 export function instituicaoPorNomeMeta(nome: string | null | undefined): InstituicaoCampanha | null {
   const m = /^\s*NE\s*\|\s*(\d{1,2})\b/i.exec(nome ?? "");
   if (!m) return null;
