@@ -30,6 +30,7 @@ import {
   TrendingUp,
   BriefcaseBusiness,
   Images,
+  Cpu,
 } from "lucide-react";
 import type { CargoUsuario } from "@/types";
 
@@ -125,6 +126,7 @@ export const navSecundaria: SidebarNavGroup[] = [
     label: "Outros módulos",
     items: [
       { label: "Prostec", href: "/prostec", icon: Rocket, cargos: ["admin", "gerente", "vendedor_prostec"], descricao: "Prospecção B2B" },
+      { label: "Neonex", href: "/neonex", icon: Cpu, cargos: COMERCIAL, descricao: "Clientes da Neonex: calls, visitas e entregas" },
       { label: "NeoLoc", href: "/neoloc", icon: Smartphone, cargos: ["admin", "gerente", "vendedor", "tecnico"] },
       { label: "NEO Performance", href: "/neo-performance", icon: TrendingUp, cargos: GESTAO, descricao: "Anúncios, inteligência e creative factory" },
     ],
