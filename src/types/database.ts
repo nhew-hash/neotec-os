@@ -406,7 +406,7 @@ export interface Garantia {
 
 // ---- Fase 7: Investidores e Consignação ----
 
-export type TipoMovimentoInvestidor = "aporte" | "saque";
+export type TipoMovimentoInvestidor = "aporte" | "saque" | "retorno" | "reinvestimento";
 
 export interface Investidor {
   id: string;
@@ -438,6 +438,26 @@ export interface InvestidorResumo {
   lucro: number;
   capital_livre: number;
   rentabilidade_pct: number;
+  // Fase 287
+  total_retornos: number;
+  total_reinvestido: number;
+  capital_atual: number;
+  qtd_vendas: number;
+  lucro_vendas: number;
+}
+
+export interface InvestidorVenda {
+  id: string;
+  investidor_id: string;
+  data: string;
+  aparelho: string;
+  valor_compra: number | null;
+  valor_venda: number | null;
+  lucro_investidor: number;
+  simulada: boolean;
+  observacao: string | null;
+  usuario_id: string | null;
+  created_at: string;
 }
 
 export type StatusConsignacao = "aguardando" | "vendido" | "devolvido";

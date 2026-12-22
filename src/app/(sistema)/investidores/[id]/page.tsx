@@ -1,14 +1,16 @@
 import { notFound } from "next/navigation";
 import {
   buscarInvestidorPorId, buscarResumoInvestidor, listarMovimentosPorInvestidor,
-  listarAparelhosPorInvestidor, listarAparelhosSemInvestidor,
+  listarAparelhosPorInvestidor, listarAparelhosSemInvestidor, listarVendasPorInvestidor,
 } from "@/services/investidores/investidores.service";
-import { ResumoInvestidorCards, MovimentoInvestidorForm, VincularAparelhoForm } from "@/components/investidores/investidor-components";
+import { MovimentoInvestidorForm, VincularAparelhoForm, VendaInvestidorForm, ExcluirVendaButton } from "@/components/investidores/investidor-components";
+import { ResumoExtratoCards, ExtratoInvestidor, VendasInvestidor, RetornosPorMes } from "@/components/investidores/extrato-investidor";
+import { montarExtrato } from "@/utils/investidor-extrato";
 import { CriarAcessoButton } from "@/components/acesso-externo/criar-acesso-button";
 import { createClient } from "@/lib/supabase/server";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { formatCurrency, formatDateTime } from "@/utils";
+import { formatCurrency } from "@/utils";
 
 export default async function InvestidorDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -16,10 +18,13 @@ export default async function InvestidorDetailPage({ params }: { params: Promise
   if (!investidor) notFound();
 
   const supabase = await createClient();
-  const [resumo, movimentos, aparelhos, aparelhosDisponiveis, { data: acessoExistente }] = await Promise.all([
+  const [resumo, movimentos, aparelhos, aparelhosDisponiveis, vendas, { data: acessoExistente }] = await Promise.all([
     buscarResumoInvestidor(id), listarMovimentosPorInvestidor(id), listarAparelhosPorInvestidor(id), listarAparelhosSemInvestidor(),
+    listarVendasPorInvestidor(id),
     supabase.from("usuarios").select("id").eq("investidor_id", id).maybeSingle(),
   ]);
+  const extrato = montarExtrato(movimentos);
+  const lucroVendas = vendas.reduce((t, v) => t + Number(v.lucro_investidor), 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -28,7 +33,12 @@ export default async function InvestidorDetailPage({ params }: { params: Promise
         <CriarAcessoButton tipo="investidor" registroId={id} temAcesso={!!acessoExistente} />
       </div>
 
-      {resumo && <ResumoInvestidorCards resumo={resumo} />}
+      <ResumoExtratoCards extrato={extrato} lucroVendas={lucroVendas} />
+      {resumo && (
+        <p className="-mt-3 text-xs text-muted-foreground">
+          Aplicado em estoque {formatCurrency(resumo.capital_aplicado)} · livre {formatCurrency(resumo.capital_livre)} · {vendas.length} venda(s) registradas
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_320px]">
         <div className="flex flex-col gap-6">
@@ -45,25 +55,20 @@ export default async function InvestidorDetailPage({ params }: { params: Promise
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader><CardTitle>Histórico de movimentos</CardTitle></CardHeader>
-            <CardContent className="flex flex-col gap-2">
-              {movimentos.map((m) => (
-                <div key={m.id} className="flex items-center justify-between rounded-md border border-border p-2 text-sm">
-                  <span className="text-muted-foreground">{formatDateTime(m.data)}</span>
-                  <span className={m.tipo === "aporte" ? "text-success" : "text-danger"}>
-                    {m.tipo === "aporte" ? "+" : "-"}{formatCurrency(m.valor)}
-                  </span>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
+          <RetornosPorMes extrato={extrato} />
+          <ExtratoInvestidor extrato={extrato} />
+          <VendasInvestidor vendas={vendas} acao={(v) => <ExcluirVendaButton vendaId={v.id} investidorId={id} />} />
         </div>
 
         <div className="flex h-fit flex-col gap-6">
           <Card>
             <CardHeader><CardTitle>Novo movimento</CardTitle></CardHeader>
             <CardContent><MovimentoInvestidorForm investidorId={id} /></CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader><CardTitle>Registrar venda</CardTitle></CardHeader>
+            <CardContent><VendaInvestidorForm investidorId={id} /></CardContent>
           </Card>
 
           <Card>
