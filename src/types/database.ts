@@ -455,6 +455,8 @@ export interface InvestidorVenda {
   valor_venda: number | null;
   lucro_investidor: number;
   simulada: boolean;
+  /** Fase 288: vendido = venda feita; em_estoque = telefone dele ainda na loja. */
+  status: "vendido" | "em_estoque";
   observacao: string | null;
   usuario_id: string | null;
   created_at: string;

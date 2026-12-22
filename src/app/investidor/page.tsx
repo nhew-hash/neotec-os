@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { montarExtrato } from "@/utils/investidor-extrato";
-import { ResumoExtratoCards, ExtratoInvestidor, VendasInvestidor, RetornosPorMes } from "@/components/investidores/extrato-investidor";
+import { ResumoExtratoCards, ExtratoInvestidor, VendasInvestidor, RetornosPorMes, TelefonesInvestidor } from "@/components/investidores/extrato-investidor";
 import type { InvestidorMovimento, InvestidorVenda } from "@/types";
 
 /**
@@ -25,7 +25,9 @@ export default async function InvestidorPage() {
     supabase.from("investidor_vendas").select("*").eq("investidor_id", perfil.investidor_id).order("data", { ascending: false }),
   ]);
   const extrato = montarExtrato((movimentos ?? []) as InvestidorMovimento[]);
-  const listaVendas = (vendas ?? []) as InvestidorVenda[];
+  const todas = (vendas ?? []) as InvestidorVenda[];
+  const listaVendas = todas.filter((v) => v.status !== "em_estoque");
+  const telefones = todas.filter((v) => v.status === "em_estoque");
   const lucroVendas = listaVendas.reduce((t, v) => t + Number(v.lucro_investidor), 0);
 
   return (
@@ -36,6 +38,8 @@ export default async function InvestidorPage() {
       </div>
 
       <ResumoExtratoCards extrato={extrato} lucroVendas={lucroVendas} />
+
+      <TelefonesInvestidor telefones={telefones} capitalAtual={extrato.capitalAtual} />
 
       <RetornosPorMes extrato={extrato} />
 

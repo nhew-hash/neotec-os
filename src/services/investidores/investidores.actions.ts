@@ -75,6 +75,7 @@ export async function registrarVendaInvestidorAction(formData: FormData): Promis
     valor_venda: numeroOpcional(formData.get("valor_venda")),
     lucro_investidor: String(formData.get("lucro_investidor") ?? ""),
     simulada: formData.get("simulada") === "on" || formData.get("simulada") === "true",
+    status: formData.get("em_estoque") === "true" ? "em_estoque" : "vendido",
     observacao: String(formData.get("observacao") ?? ""),
   });
   if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos" };

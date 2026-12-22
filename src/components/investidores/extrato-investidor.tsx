@@ -125,3 +125,34 @@ export function RetornosPorMes({ extrato }: { extrato: Extrato }) {
     </div>
   );
 }
+
+export function TelefonesInvestidor({ telefones, capitalAtual, acao }: { telefones: InvestidorVenda[]; capitalAtual: number; acao?: (t: InvestidorVenda) => ReactNode }) {
+  const total = telefones.reduce((t, v) => t + Number(v.valor_compra ?? 0), 0);
+  return (
+    <div className="rounded-2xl border border-black/[0.06] bg-white p-4 shadow-sm">
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold text-foreground">Seu dinheiro em telefones agora</h2>
+        <span className="text-sm font-semibold text-foreground">{formatCurrency(total || capitalAtual)}</span>
+      </div>
+      {telefones.length === 0 ? (
+        <p className="py-6 text-center text-xs text-muted-foreground">{formatCurrency(capitalAtual)} aplicados em telefones na loja.</p>
+      ) : (
+        <div className="flex flex-col">
+          {telefones.map((t) => (
+            <div key={t.id} className="flex items-center gap-3 border-b border-black/[0.04] py-2.5 text-sm last:border-0">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Smartphone className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-foreground">{t.aparelho}</p>
+                <p className="text-xs text-muted-foreground">na loja, esperando venda</p>
+              </div>
+              <span className="shrink-0 font-medium text-foreground">{formatCurrency(Number(t.valor_compra ?? 0))}</span>
+              {acao?.(t)}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

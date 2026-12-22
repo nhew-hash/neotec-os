@@ -4,7 +4,7 @@ import {
   listarAparelhosPorInvestidor, listarAparelhosSemInvestidor, listarVendasPorInvestidor,
 } from "@/services/investidores/investidores.service";
 import { MovimentoInvestidorForm, VincularAparelhoForm, VendaInvestidorForm, ExcluirVendaButton } from "@/components/investidores/investidor-components";
-import { ResumoExtratoCards, ExtratoInvestidor, VendasInvestidor, RetornosPorMes } from "@/components/investidores/extrato-investidor";
+import { ResumoExtratoCards, ExtratoInvestidor, VendasInvestidor, RetornosPorMes, TelefonesInvestidor } from "@/components/investidores/extrato-investidor";
 import { montarExtrato } from "@/utils/investidor-extrato";
 import { CriarAcessoButton } from "@/components/acesso-externo/criar-acesso-button";
 import { createClient } from "@/lib/supabase/server";
@@ -24,7 +24,9 @@ export default async function InvestidorDetailPage({ params }: { params: Promise
     supabase.from("usuarios").select("id").eq("investidor_id", id).maybeSingle(),
   ]);
   const extrato = montarExtrato(movimentos);
-  const lucroVendas = vendas.reduce((t, v) => t + Number(v.lucro_investidor), 0);
+  const vendidas = vendas.filter((v) => v.status !== "em_estoque");
+  const telefones = vendas.filter((v) => v.status === "em_estoque");
+  const lucroVendas = vendidas.reduce((t, v) => t + Number(v.lucro_investidor), 0);
 
   return (
     <div className="flex flex-col gap-6">
@@ -36,7 +38,7 @@ export default async function InvestidorDetailPage({ params }: { params: Promise
       <ResumoExtratoCards extrato={extrato} lucroVendas={lucroVendas} />
       {resumo && (
         <p className="-mt-3 text-xs text-muted-foreground">
-          Aplicado em estoque {formatCurrency(resumo.capital_aplicado)} · livre {formatCurrency(resumo.capital_livre)} · {vendas.length} venda(s) registradas
+          Aplicado em estoque {formatCurrency(resumo.capital_aplicado)} · livre {formatCurrency(resumo.capital_livre)} · {vendidas.length} venda(s) registradas
         </p>
       )}
 
@@ -55,9 +57,10 @@ export default async function InvestidorDetailPage({ params }: { params: Promise
             </CardContent>
           </Card>
 
+          <TelefonesInvestidor telefones={telefones} capitalAtual={extrato.capitalAtual} acao={(v) => <ExcluirVendaButton vendaId={v.id} investidorId={id} />} />
           <RetornosPorMes extrato={extrato} />
           <ExtratoInvestidor extrato={extrato} />
-          <VendasInvestidor vendas={vendas} acao={(v) => <ExcluirVendaButton vendaId={v.id} investidorId={id} />} />
+          <VendasInvestidor vendas={vendidas} acao={(v) => <ExcluirVendaButton vendaId={v.id} investidorId={id} />} />
         </div>
 
         <div className="flex h-fit flex-col gap-6">

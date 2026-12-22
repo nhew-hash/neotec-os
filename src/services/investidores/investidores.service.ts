@@ -129,6 +129,7 @@ export async function registrarVendaInvestidor(input: {
   valor_venda?: number;
   lucro_investidor: number;
   simulada: boolean;
+  status: "vendido" | "em_estoque";
   observacao?: string;
   usuario_id: string;
 }): Promise<InvestidorVenda> {
@@ -143,6 +144,7 @@ export async function registrarVendaInvestidor(input: {
       valor_venda: input.valor_venda ?? null,
       lucro_investidor: input.lucro_investidor,
       simulada: input.simulada,
+      status: input.status,
       observacao: input.observacao || null,
       usuario_id: input.usuario_id,
     })

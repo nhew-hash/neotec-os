@@ -25,6 +25,7 @@ export const vendaInvestidorSchema = z.object({
   valor_venda: z.coerce.number().nonnegative().optional(),
   lucro_investidor: z.coerce.number().nonnegative("Informe o lucro do investidor"),
   simulada: z.boolean(),
+  status: z.enum(["vendido", "em_estoque"]),
   observacao: z.string().trim().optional().or(z.literal("")),
 });
 export type VendaInvestidorFormValues = z.infer<typeof vendaInvestidorSchema>;

@@ -175,11 +175,14 @@ export function VendaInvestidorForm({ investidorId }: { investidorId: string }) 
   const [isPending, startTransition] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
   const [simulada, setSimulada] = useState(true);
+  const [emEstoque, setEmEstoque] = useState(false);
 
   function handleSubmit(formData: FormData) {
     setErro(null);
     formData.set("investidor_id", investidorId);
     formData.set("simulada", simulada ? "true" : "false");
+    formData.set("em_estoque", emEstoque ? "true" : "false");
+    if (emEstoque && !formData.get("lucro_investidor")) formData.set("lucro_investidor", "0");
     startTransition(async () => {
       const result = await registrarVendaInvestidorAction(formData);
       if (!result.success) return setErro(result.error);
@@ -192,13 +195,17 @@ export function VendaInvestidorForm({ investidorId }: { investidorId: string }) 
       <Input name="aparelho" placeholder="Aparelho (ex.: iPhone 13 128GB)" required />
       <div className="flex gap-2">
         <Input name="data" type="date" required className="flex-1" aria-label="Data da venda" />
-        <Input name="lucro_investidor" type="number" step="0.01" placeholder="Lucro dele" required className="flex-1" />
+        <Input name="lucro_investidor" type="number" step="0.01" placeholder="Lucro dele" required={!emEstoque} className="flex-1" />
       </div>
       <div className="flex gap-2">
         <Input name="valor_compra" type="number" step="0.01" placeholder="Comprado por (opcional)" className="flex-1" />
         <Input name="valor_venda" type="number" step="0.01" placeholder="Vendido por (opcional)" className="flex-1" />
       </div>
       <Input name="observacao" placeholder="Observação (opcional)" />
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <input type="checkbox" checked={emEstoque} onChange={(e) => setEmEstoque(e.target.checked)} />
+        Ainda está na loja (não vendeu)
+      </label>
       <label className="flex items-center gap-2 text-xs text-muted-foreground">
         <input type="checkbox" checked={simulada} onChange={(e) => setSimulada(e.target.checked)} />
         Não lembro o aparelho exato (o painel dele mostra como estimada)
