@@ -415,6 +415,8 @@ export interface Investidor {
   telefone: string | null;
   observacoes: string | null;
   ativo: boolean;
+  /** Fase 289: token do link aberto; null = desligado. */
+  link_token?: string | null;
   created_at: string;
   updated_at: string;
 }

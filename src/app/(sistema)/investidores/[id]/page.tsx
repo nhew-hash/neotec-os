@@ -3,7 +3,7 @@ import {
   buscarInvestidorPorId, buscarResumoInvestidor, listarMovimentosPorInvestidor,
   listarAparelhosPorInvestidor, listarAparelhosSemInvestidor, listarVendasPorInvestidor,
 } from "@/services/investidores/investidores.service";
-import { MovimentoInvestidorForm, VincularAparelhoForm, VendaInvestidorForm, ExcluirVendaButton } from "@/components/investidores/investidor-components";
+import { MovimentoInvestidorForm, VincularAparelhoForm, VendaInvestidorForm, ExcluirVendaButton, LinkInvestidorCard } from "@/components/investidores/investidor-components";
 import { ResumoExtratoCards, ExtratoInvestidor, VendasInvestidor, RetornosPorMes, TelefonesInvestidor } from "@/components/investidores/extrato-investidor";
 import { montarExtrato } from "@/utils/investidor-extrato";
 import { CriarAcessoButton } from "@/components/acesso-externo/criar-acesso-button";
@@ -64,6 +64,11 @@ export default async function InvestidorDetailPage({ params }: { params: Promise
         </div>
 
         <div className="flex h-fit flex-col gap-6">
+          <Card>
+            <CardHeader><CardTitle>Link aberto do investidor</CardTitle></CardHeader>
+            <CardContent><LinkInvestidorCard investidorId={id} token={investidor.link_token ?? null} /></CardContent>
+          </Card>
+
           <Card>
             <CardHeader><CardTitle>Novo movimento</CardTitle></CardHeader>
             <CardContent><MovimentoInvestidorForm investidorId={id} /></CardContent>
