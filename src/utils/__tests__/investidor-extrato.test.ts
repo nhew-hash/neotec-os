@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { montarExtrato } from "@/utils/investidor-extrato";
+import { montarExtrato, preverMes } from "@/utils/investidor-extrato";
 import type { TipoMovimentoInvestidor } from "@/types";
 
 const mov = (id: string, data: string, tipo: TipoMovimentoInvestidor, valor: number) => ({ id, data, tipo, valor, observacao: null });
@@ -50,5 +50,18 @@ describe("montarExtrato", () => {
   it("não perde centavos ao somar", () => {
     const extrato = montarExtrato([mov("a", "2026-12-01", "retorno", 0.1), mov("b", "2026-12-02", "retorno", 0.2)]);
     expect(extrato.totalRetornos).toBe(0.3);
+  });
+});
+
+describe("preverMes", () => {
+  it("soma o que já entrou no mês e até R$ 100 por telefone na loja", () => {
+    const extrato = montarExtrato([
+      mov("a", "2026-12-03T15:53:00-03:00", "retorno", 98),
+      mov("b", "2026-12-16T21:23:00-03:00", "retorno", 100),
+      mov("c", "2026-11-04T22:49:00-03:00", "retorno", 150),
+    ]);
+    expect(preverMes(extrato, 6, new Date("2026-12-22T13:00:00Z"))).toEqual({
+      rotuloMes: "dez/2026", recebidoNoMes: 198, telefones: 6, potencialRestante: 600,
+    });
   });
 });

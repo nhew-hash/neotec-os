@@ -121,3 +121,26 @@ export function montarExtrato(movimentos: Pick<InvestidorMovimento, "id" | "data
       .map(([mes, v]) => ({ mes, rotulo: rotuloMes(mes), total: v.total / 100, quantidade: v.quantidade })),
   };
 }
+
+/** Lucro que cada telefone vendido costuma render pro investidor (regra do Nhew, 22/12/2026). */
+export const LUCRO_ESTIMADO_POR_TELEFONE = 100;
+
+export interface PrevisaoMes {
+  rotuloMes: string;
+  recebidoNoMes: number;
+  telefones: number;
+  /** Quanto ainda pode entrar se todos os telefones na loja venderem. */
+  potencialRestante: number;
+}
+
+/** Previsão do mês: o que já entrou no mês + até R$ 100 por telefone dele que ainda está na loja. Estimativa, não garantia. */
+export function preverMes(extrato: Extrato, telefonesNaLoja: number, agora: Date = new Date()): PrevisaoMes {
+  const mes = mesBrasilia(agora.toISOString());
+  const recebido = extrato.retornosPorMes.find((m) => m.mes === mes)?.total ?? 0;
+  return {
+    rotuloMes: rotuloMes(mes),
+    recebidoNoMes: recebido,
+    telefones: telefonesNaLoja,
+    potencialRestante: telefonesNaLoja * LUCRO_ESTIMADO_POR_TELEFONE,
+  };
+}

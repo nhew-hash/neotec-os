@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { ArrowDownLeft, ArrowUpRight, Smartphone } from "lucide-react";
 import { formatCurrency, formatDate } from "@/utils";
-import type { Extrato } from "@/utils/investidor-extrato";
+import type { Extrato, PrevisaoMes } from "@/utils/investidor-extrato";
+import { LUCRO_ESTIMADO_POR_TELEFONE } from "@/utils/investidor-extrato";
 import type { InvestidorVenda } from "@/types";
 
 /**
@@ -153,6 +154,30 @@ export function TelefonesInvestidor({ telefones, capitalAtual, acao }: { telefon
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+export function PrevisaoDoMes({ previsao }: { previsao: PrevisaoMes }) {
+  return (
+    <div className="rounded-2xl border border-black/[0.06] bg-white p-4 shadow-sm">
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-semibold text-foreground">Previsão de {previsao.rotuloMes}</h2>
+        <span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium text-muted-foreground">estimativa</span>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">Já recebeu no mês</span>
+          <span className="font-display text-lg font-bold text-success">{formatCurrency(previsao.recebidoNoMes)}</span>
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-muted-foreground">Ainda pode receber</span>
+          <span className="font-display text-lg font-bold text-foreground">até {formatCurrency(previsao.potencialRestante)}</span>
+        </div>
+      </div>
+      <p className="mt-3 text-[11px] text-muted-foreground">
+        Cada telefone seu vendido rende uns {formatCurrency(LUCRO_ESTIMADO_POR_TELEFONE)} pra você. Você tem {previsao.telefones} na loja agora; o valor depende de quantos venderem no mês, então é previsão, não garantia.
+      </p>
     </div>
   );
 }

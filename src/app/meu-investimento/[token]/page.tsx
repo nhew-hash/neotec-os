@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { buscarExtratoPublico } from "@/services/investidores/investidor-link.service";
-import { montarExtrato } from "@/utils/investidor-extrato";
+import { montarExtrato, preverMes } from "@/utils/investidor-extrato";
 import {
-  ResumoExtratoCards, ExtratoInvestidor, VendasInvestidor, RetornosPorMes, TelefonesInvestidor,
+  ResumoExtratoCards, ExtratoInvestidor, VendasInvestidor, RetornosPorMes, TelefonesInvestidor, PrevisaoDoMes,
 } from "@/components/investidores/extrato-investidor";
 
 export const metadata = { title: "Seu investimento — Neotec", robots: { index: false, follow: false } };
@@ -29,6 +29,7 @@ export default async function MeuInvestimentoPage({ params }: { params: Promise<
       </div>
 
       <ResumoExtratoCards extrato={extrato} lucroVendas={lucroVendas} />
+      <PrevisaoDoMes previsao={preverMes(extrato, telefones.length)} />
       <TelefonesInvestidor telefones={telefones} capitalAtual={extrato.capitalAtual} />
       <RetornosPorMes extrato={extrato} />
       <ExtratoInvestidor extrato={extrato} />

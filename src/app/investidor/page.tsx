@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { montarExtrato } from "@/utils/investidor-extrato";
-import { ResumoExtratoCards, ExtratoInvestidor, VendasInvestidor, RetornosPorMes, TelefonesInvestidor } from "@/components/investidores/extrato-investidor";
+import { montarExtrato, preverMes } from "@/utils/investidor-extrato";
+import { ResumoExtratoCards, ExtratoInvestidor, VendasInvestidor, RetornosPorMes, TelefonesInvestidor, PrevisaoDoMes } from "@/components/investidores/extrato-investidor";
 import type { InvestidorMovimento, InvestidorVenda } from "@/types";
 
 /**
@@ -39,6 +39,7 @@ export default async function InvestidorPage() {
 
       <ResumoExtratoCards extrato={extrato} lucroVendas={lucroVendas} />
 
+      <PrevisaoDoMes previsao={preverMes(extrato, telefones.length)} />
       <TelefonesInvestidor telefones={telefones} capitalAtual={extrato.capitalAtual} />
 
       <RetornosPorMes extrato={extrato} />
