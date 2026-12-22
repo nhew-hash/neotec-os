@@ -11,7 +11,7 @@ import type { InvestidorVenda } from "@/types";
 
 export function ResumoExtratoCards({ extrato, lucroVendas }: { extrato: Extrato; lucroVendas: number }) {
   const itens = [
-    { label: "Capital investido hoje", valor: extrato.capitalAtual, cor: "text-foreground" },
+    { label: "Investido em telefones hoje", valor: extrato.capitalAtual, cor: "text-foreground" },
     { label: "Entrou (aportes)", valor: extrato.totalEntradas, cor: "text-success" },
     { label: "Saiu (retornos e devoluções)", valor: extrato.totalSaidas, cor: "text-danger" },
     { label: "Lucro das vendas", valor: lucroVendas, cor: "text-success" },
