@@ -1,5 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import type { Investidor, InvestidorMovimento, InvestidorResumo, Aparelho } from "@/types";
+import type { Investidor, InvestidorMovimento, InvestidorResumo, InvestidorVenda, Aparelho, TipoMovimentoInvestidor } from "@/types";
 
 export async function listarInvestidores(): Promise<Investidor[]> {
   const supabase = await createClient();
@@ -45,9 +45,11 @@ export async function criarInvestidor(input: { nome: string; telefone?: string; 
 
 export async function registrarMovimentoInvestidor(input: {
   investidor_id: string;
-  tipo: "aporte" | "saque";
+  tipo: TipoMovimentoInvestidor;
   valor: number;
   observacao?: string;
+  /** AAAA-MM-DD; vazio = agora. Meio-dia de Brasília pra não virar o dia. */
+  data?: string;
   usuario_id: string;
 }): Promise<InvestidorMovimento> {
   const supabase = await createClient();
@@ -69,6 +71,7 @@ export async function registrarMovimentoInvestidor(input: {
       valor: input.valor,
       observacao: input.observacao || null,
       usuario_id: input.usuario_id,
+      ...(input.data ? { data: `${input.data}T12:00:00-03:00` } : {}),
     })
     .select("*")
     .single();
@@ -108,4 +111,51 @@ export async function vincularAparelhoAoInvestidor(aparelhoId: string, investido
     .update({ investidor_id: investidorId, origem_entrada: "investidor" })
     .eq("id", aparelhoId);
   if (error) throw new Error(`Não foi possível vincular o aparelho: ${error.message}`);
+}
+
+export async function listarVendasPorInvestidor(id: string): Promise<InvestidorVenda[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("investidor_vendas").select("*").eq("investidor_id", id).order("data", { ascending: false });
+  if (error) throw new Error(`Não foi possível carregar as vendas: ${error.message}`);
+  return data ?? [];
+}
+
+export async function registrarVendaInvestidor(input: {
+  investidor_id: string;
+  data: string;
+  aparelho: string;
+  valor_compra?: number;
+  valor_venda?: number;
+  lucro_investidor: number;
+  simulada: boolean;
+  status: "vendido" | "em_estoque";
+  observacao?: string;
+  usuario_id: string;
+}): Promise<InvestidorVenda> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("investidor_vendas")
+    .insert({
+      investidor_id: input.investidor_id,
+      data: `${input.data}T12:00:00-03:00`,
+      aparelho: input.aparelho,
+      valor_compra: input.valor_compra ?? null,
+      valor_venda: input.valor_venda ?? null,
+      lucro_investidor: input.lucro_investidor,
+      simulada: input.simulada,
+      status: input.status,
+      observacao: input.observacao || null,
+      usuario_id: input.usuario_id,
+    })
+    .select("*")
+    .single();
+  if (error) throw new Error(`Não foi possível registrar a venda: ${error.message}`);
+  return data;
+}
+
+export async function excluirVendaInvestidor(vendaId: string): Promise<void> {
+  const supabase = await createClient();
+  const { error } = await supabase.from("investidor_vendas").delete().eq("id", vendaId);
+  if (error) throw new Error(`Não foi possível excluir a venda: ${error.message}`);
 }

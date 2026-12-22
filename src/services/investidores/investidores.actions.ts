@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { investidorSchema, movimentoInvestidorSchema } from "./investidores.schema";
-import { criarInvestidor, registrarMovimentoInvestidor, vincularAparelhoAoInvestidor } from "./investidores.service";
+import { investidorSchema, movimentoInvestidorSchema, vendaInvestidorSchema } from "./investidores.schema";
+import { criarInvestidor, registrarMovimentoInvestidor, vincularAparelhoAoInvestidor, registrarVendaInvestidor, excluirVendaInvestidor } from "./investidores.service";
 import type { ActionResult, Investidor } from "@/types";
 
 export async function criarInvestidorAction(formData: FormData): Promise<ActionResult<Investidor>> {
@@ -29,6 +29,7 @@ export async function registrarMovimentoInvestidorAction(formData: FormData): Pr
     tipo: String(formData.get("tipo") ?? ""),
     valor: String(formData.get("valor") ?? ""),
     observacao: String(formData.get("observacao") ?? ""),
+    data: String(formData.get("data") ?? ""),
   });
   if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos" };
 
@@ -39,6 +40,7 @@ export async function registrarMovimentoInvestidorAction(formData: FormData): Pr
 
     await registrarMovimentoInvestidor({ ...parsed.data, usuario_id: user.id });
     revalidatePath(`/investidores/${parsed.data.investidor_id}`);
+    revalidatePath("/investidor");
     return { success: true, data: undefined };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : "Erro ao registrar movimento" };
@@ -56,5 +58,49 @@ export async function vincularAparelhoAction(formData: FormData): Promise<Action
     return { success: true, data: undefined };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : "Erro ao vincular aparelho" };
+  }
+}
+
+const numeroOpcional = (v: FormDataEntryValue | null) => {
+  const t = String(v ?? "").trim();
+  return t === "" ? undefined : t;
+};
+
+export async function registrarVendaInvestidorAction(formData: FormData): Promise<ActionResult> {
+  const parsed = vendaInvestidorSchema.safeParse({
+    investidor_id: String(formData.get("investidor_id") ?? ""),
+    data: String(formData.get("data") ?? ""),
+    aparelho: String(formData.get("aparelho") ?? ""),
+    valor_compra: numeroOpcional(formData.get("valor_compra")),
+    valor_venda: numeroOpcional(formData.get("valor_venda")),
+    lucro_investidor: String(formData.get("lucro_investidor") ?? ""),
+    simulada: formData.get("simulada") === "on" || formData.get("simulada") === "true",
+    status: formData.get("em_estoque") === "true" ? "em_estoque" : "vendido",
+    observacao: String(formData.get("observacao") ?? ""),
+  });
+  if (!parsed.success) return { success: false, error: parsed.error.issues[0]?.message ?? "Dados inválidos" };
+
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { success: false, error: "Sessão expirada" };
+
+    await registrarVendaInvestidor({ ...parsed.data, usuario_id: user.id });
+    revalidatePath(`/investidores/${parsed.data.investidor_id}`);
+    revalidatePath("/investidor");
+    return { success: true, data: undefined };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "Erro ao registrar venda" };
+  }
+}
+
+export async function excluirVendaInvestidorAction(vendaId: string, investidorId: string): Promise<ActionResult> {
+  try {
+    await excluirVendaInvestidor(vendaId);
+    revalidatePath(`/investidores/${investidorId}`);
+    revalidatePath("/investidor");
+    return { success: true, data: undefined };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "Erro ao excluir venda" };
   }
 }

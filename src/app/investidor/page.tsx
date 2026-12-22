@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { TrendingUp, Smartphone, Wallet, PiggyBank } from "lucide-react";
-import { formatCurrency, formatDate } from "@/utils";
+import { montarExtrato } from "@/utils/investidor-extrato";
+import { ResumoExtratoCards, ExtratoInvestidor, VendasInvestidor, RetornosPorMes, TelefonesInvestidor } from "@/components/investidores/extrato-investidor";
+import type { InvestidorMovimento, InvestidorVenda } from "@/types";
 
 /**
- * Painel do investidor logado — só o próprio resumo financeiro e os
- * próprios aparelhos em estoque. RLS (Fase 186) já garante que as
- * consultas abaixo só retornam dado desse investidor específico, mas
+ * Painel do investidor logado — só o próprio extrato (entradas e saídas),
+ * as vendas feitas com o dinheiro dele e os próprios aparelhos em estoque.
+ * RLS (Fase 186/287) já garante que as consultas abaixo só retornam dado desse investidor específico, mas
  * a página também confirma o cargo antes de renderizar, por clareza.
  */
 export default async function InvestidorPage() {
@@ -17,11 +18,17 @@ export default async function InvestidorPage() {
   const { data: perfil } = await supabase.from("usuarios").select("cargo, investidor_id").eq("id", user.id).maybeSingle();
   if (perfil?.cargo !== "investidor" || !perfil.investidor_id) redirect("/login");
 
-  const [{ data: resumo }, { data: aparelhos }, { data: movimentos }] = await Promise.all([
-    supabase.from("vw_investidor_resumo").select("*").eq("investidor_id", perfil.investidor_id).maybeSingle(),
-    supabase.from("aparelhos").select("id, imei, cor, memoria, condicao, status, custo, produto:produtos(nome)").eq("investidor_id", perfil.investidor_id).order("data_entrada", { ascending: false }),
-    supabase.from("investidor_movimentos").select("*").eq("investidor_id", perfil.investidor_id).order("data", { ascending: false }).limit(10),
+  const [{ data: resumo }, { data: aparelhos }, { data: movimentos }, { data: vendas }] = await Promise.all([
+    supabase.from("vw_investidor_resumo").select("nome").eq("investidor_id", perfil.investidor_id).maybeSingle(),
+    supabase.from("aparelhos").select("id, imei, cor, memoria, condicao, status, produto:produtos(nome)").eq("investidor_id", perfil.investidor_id).neq("status", "vendido").order("data_entrada", { ascending: false }),
+    supabase.from("investidor_movimentos").select("*").eq("investidor_id", perfil.investidor_id).order("data", { ascending: false }),
+    supabase.from("investidor_vendas").select("*").eq("investidor_id", perfil.investidor_id).order("data", { ascending: false }),
   ]);
+  const extrato = montarExtrato((movimentos ?? []) as InvestidorMovimento[]);
+  const todas = (vendas ?? []) as InvestidorVenda[];
+  const listaVendas = todas.filter((v) => v.status !== "em_estoque");
+  const telefones = todas.filter((v) => v.status === "em_estoque");
+  const lucroVendas = listaVendas.reduce((t, v) => t + Number(v.lucro_investidor), 0);
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6 p-4 sm:p-8">
@@ -30,12 +37,15 @@ export default async function InvestidorPage() {
         <p className="text-sm text-muted-foreground">Seu resumo como investidor Neotec</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <CardResumo icon={PiggyBank} label="Capital investido" valor={formatCurrency(resumo?.capital_investido ?? 0)} />
-        <CardResumo icon={Smartphone} label="Capital aplicado" valor={formatCurrency(resumo?.capital_aplicado ?? 0)} sublabel="em estoque agora" />
-        <CardResumo icon={Wallet} label="Capital livre" valor={formatCurrency(resumo?.capital_livre ?? 0)} />
-        <CardResumo icon={TrendingUp} label="Lucro acumulado" valor={formatCurrency(resumo?.lucro ?? 0)} destaque sublabel={`${resumo?.rentabilidade_pct ?? 0}% de rentabilidade`} />
-      </div>
+      <ResumoExtratoCards extrato={extrato} lucroVendas={lucroVendas} />
+
+      <TelefonesInvestidor telefones={telefones} capitalAtual={extrato.capitalAtual} />
+
+      <RetornosPorMes extrato={extrato} />
+
+      <ExtratoInvestidor extrato={extrato} />
+
+      <VendasInvestidor vendas={listaVendas} />
 
       <div className="rounded-2xl border border-black/[0.06] bg-white p-4 shadow-sm">
         <h2 className="mb-3 text-sm font-semibold text-foreground">Seus aparelhos no estoque</h2>
@@ -58,40 +68,6 @@ export default async function InvestidorPage() {
           </div>
         )}
       </div>
-
-      <div className="rounded-2xl border border-black/[0.06] bg-white p-4 shadow-sm">
-        <h2 className="mb-3 text-sm font-semibold text-foreground">Últimas movimentações</h2>
-        {(movimentos ?? []).length === 0 ? (
-          <p className="py-6 text-center text-xs text-muted-foreground">Nenhuma movimentação ainda.</p>
-        ) : (
-          <div className="flex flex-col gap-2">
-            {(movimentos ?? []).map((m) => (
-              <div key={m.id} className="flex items-center justify-between border-b border-black/[0.04] pb-2 text-sm last:border-0">
-                <div>
-                  <p className="text-foreground">{m.tipo === "aporte" ? "Aporte" : "Saque"}{m.observacao && ` — ${m.observacao}`}</p>
-                  <p className="text-xs text-muted-foreground">{formatDate(m.data)}</p>
-                </div>
-                <span className={m.tipo === "aporte" ? "font-medium text-success" : "font-medium text-danger"}>
-                  {m.tipo === "aporte" ? "+" : "-"}{formatCurrency(m.valor)}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function CardResumo({ icon: Icon, label, valor, sublabel, destaque }: { icon: typeof TrendingUp; label: string; valor: string; sublabel?: string; destaque?: boolean }) {
-  return (
-    <div className="flex flex-col gap-2 rounded-2xl border border-black/[0.06] bg-white p-4 shadow-sm">
-      <div className="flex items-center gap-2">
-        <Icon className={`h-4 w-4 ${destaque ? "text-success" : "text-primary"}`} />
-        <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      </div>
-      <span className={`font-display text-xl font-bold ${destaque ? "text-success" : "text-foreground"}`}>{valor}</span>
-      {sublabel && <span className="text-[11px] text-muted-foreground">{sublabel}</span>}
     </div>
   );
 }
