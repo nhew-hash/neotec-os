@@ -73,3 +73,43 @@ describe("parser-goat — fixture 1 (lista completa real)", () => {
     expect(semLixo).toBe(true);
   });
 });
+
+describe("parser-goat — formato dez/2026 (bateria e cidade na linha do preço)", () => {
+  const SEMINOVO_ARI = [
+    "🚨 ATUALIZAÇÃO DE ATACADO | NOVA CHEGADA ARI",
+    "",
+    "ATENÇÃO NÃO RESERVAMOS APARELHOS SEM PIX ANTECIPADO.",
+    "",
+    "📲 *IPHONES SEMI NOVOS* (30 dias de garantia)",
+    "",
+    "📱 IPHONE 17 Pro Max 256gb",
+    "⚪ SILVER. R$7.200,00 🔋 97% (ARI 1)",
+  ].join("\n");
+
+  const LACRADO_UDI = [
+    "🚨 ATUALIZAÇÃO DE ATACADO | NOVAS CHEGADAS UDI",
+    "",
+    "ATENÇÃO NÃO RESERVAMOS APARELHOS SEM PIX ANTECIPADO.",
+    "*IPHONE LACRADO 1 ANO DE GARANTIA APPLE*",
+    "",
+    "📱 IPHONE 18 Pro Max 256gb",
+    "⚪ SILVER. R$9.150,00 (UDI 1)",
+    "🔵 AZUL. R$9.150,00 (UDI 1)",
+  ].join("\n");
+
+  it("seminovo com 🔋 na mesma linha entra como Seminovo (não é descartado como lacrado)", () => {
+    const r = parseGoat(SEMINOVO_ARI);
+    expect(r.descartados.filter((d) => d.motivo === "iphone_lacrado_goat")).toHaveLength(0);
+    expect(r.itens).toHaveLength(1);
+    expect(r.itens[0].condicao).toBe("Seminovo");
+    expect(r.itens[0].bateriaPct).toBe(97);
+    expect(r.itens[0].cidade).toBe("ARI");
+    expect(r.itens[0].precoFornecedor).toBe(7200);
+  });
+
+  it("iPhone lacrado da Goat continua descartado (regra: lacrado só da Realeza)", () => {
+    const r = parseGoat(LACRADO_UDI);
+    expect(r.itens).toHaveLength(0);
+    expect(r.descartados.filter((d) => d.motivo === "iphone_lacrado_goat")).toHaveLength(2);
+  });
+});

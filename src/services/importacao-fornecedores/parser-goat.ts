@@ -99,9 +99,13 @@ export function parseGoat(textoOriginal: string): ResultadoParser {
       const emojisNaLinha = deduplicarEmojis(extrairEmojisDeCor(linha).map((e) => e.emoji));
       const emojiOrigem = emojisNaLinha[0] ?? null;
 
+      // Formato novo da Goat (dez/2026): bateria e cidade na MESMA linha
+      // do preço, ex: "⚪ SILVER. R$7.200,00 🔋 97% (ARI 1)". Sem isso o
+      // seminovo virava "lacrado" e era descartado pela regra 1.
+      let bateriaPct: number | null = extrairBateriaDaLinha(linha);
+      const cidadeNaLinha = extrairCidade(linha);
+      let cidade: string | null = cidadeNaLinha !== null ? normalizarCidade(cidadeNaLinha) : null;
       // Olha a(s) próxima(s) linha(s) em busca de bateria/cidade.
-      let bateriaPct: number | null = null;
-      let cidade: string | null = null;
       let cursor = i + 1;
       // até 2 linhas seguintes podem carregar bateria/cidade antes do próximo item real
       for (let k = 0; k < 2 && cursor < linhasBrutas.length; k++, cursor++) {
