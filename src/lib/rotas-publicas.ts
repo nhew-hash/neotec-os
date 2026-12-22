@@ -27,6 +27,8 @@ export const ROTAS_PUBLICAS = [
   "/troque-seu-iphone",
   // Crediário: o cliente autoriza a consulta de crédito pelo link (token único por atendimento).
   "/autorizar-credito",
+  // Investidor: extrato aberto pelo link com token (Fase 289), só leitura.
+  "/meu-investimento",
   "/api/impressao",
   "/api/whatsapp/webhook",
   "/api/integracoes/whatsapp-web",

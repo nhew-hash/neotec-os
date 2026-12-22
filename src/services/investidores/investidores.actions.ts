@@ -104,3 +104,20 @@ export async function excluirVendaInvestidorAction(vendaId: string, investidorId
     return { success: false, error: err instanceof Error ? err.message : "Erro ao excluir venda" };
   }
 }
+
+/** Fase 289 — liga (novo token) ou desliga o link aberto do investidor. RLS: só admin/gerente atualiza investidores. */
+export async function alterarLinkInvestidorAction(investidorId: string, ligar: boolean): Promise<ActionResult<{ token: string | null }>> {
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return { success: false, error: "Sessão expirada" };
+    const token = ligar ? crypto.randomUUID() : null;
+    const { data, error } = await supabase.from("investidores").update({ link_token: token }).eq("id", investidorId).select("id").maybeSingle();
+    if (error) return { success: false, error: `Não foi possível alterar o link: ${error.message}` };
+    if (!data) return { success: false, error: "Sem permissão para alterar este investidor" };
+    revalidatePath(`/investidores/${investidorId}`);
+    return { success: true, data: { token } };
+  } catch (err) {
+    return { success: false, error: err instanceof Error ? err.message : "Erro ao alterar o link" };
+  }
+}
