@@ -1,0 +1,176 @@
+/**
+ * Régua do atendimento automático do WhatsApp (regras do dono, 21/12):
+ *
+ * - A IA só entra quando o cliente está esperando há mais de 6 minutos
+ *   sem resposta de ninguém. Se a Julya (ou qualquer pessoa da equipe)
+ *   responder, a IA não entra; se a equipe parar de responder e o cliente
+ *   mandar mensagem de novo, a IA volta depois dos mesmos 6 minutos.
+ * - Só trabalha até as 20h (horário de Brasília). Mensagem que chega de
+ *   noite conta os 6 minutos a partir da abertura (9h), pra equipe ter a
+ *   chance de responder primeiro de manhã.
+ * - Follow-up no máximo 3 dias: responde na hora (6 min), manda UM
+ *   follow-up depois de 2h sem resposta do cliente, e depois de 1 dia sem
+ *   resposta pergunta se quer encerrar o atendimento. Depois disso, nada.
+ *
+ * Função pura: recebe as mensagens e o "agora", devolve o que fazer. Toda a
+ * parte de banco/IA/envio fica no agendador.
+ */
+
+export type TipoAcaoRegua = "responder" | "followup" | "encerrar";
+
+export interface MensagemRegua {
+  id: string;
+  direcao: "entrada" | "saida";
+  tipo: string;
+  conteudo: string | null;
+  criado_em: string;
+  enviado_por_ia?: boolean | null;
+  ia_tipo?: string | null;
+}
+
+export interface ConversaRegua {
+  status: string;
+  ia_pausada: boolean;
+  nao_contatar?: boolean | null;
+  /** Etapas que a IA já avaliou e decidiu não enviar (ex: cliente disse que volta depois do Natal). */
+  ia_controle?: { pulados?: string[] } | null;
+}
+
+export interface ConfigRegua {
+  esperaMinutos: number;
+  horaInicio: number;
+  horaFim: number;
+  followupHoras: number;
+  encerrarHoras: number;
+  janelaDias: number;
+}
+
+export const CONFIG_REGUA_PADRAO: ConfigRegua = {
+  esperaMinutos: 6,
+  horaInicio: 9,
+  horaFim: 20,
+  followupHoras: 2,
+  encerrarHoras: 24,
+  janelaDias: 3,
+};
+
+export type DecisaoRegua =
+  | { acao: "nada"; motivo: string }
+  | { acao: TipoAcaoRegua; chave: string; ultimaEntradaId: string; pendentes: MensagemRegua[] };
+
+/**
+ * Mensagens automáticas que saem pelo próprio WhatsApp (saudação do
+ * WhatsApp Business) e que o sistema grava como se fossem resposta da
+ * equipe. Não contam como "alguém respondeu" — sem isso, todo cliente
+ * novo parecia já atendido e a IA nunca entrava.
+ */
+const PADROES_MENSAGEM_AUTOMATICA = [/já já te respondo/i, /^oi! aqui é da neotec/i];
+
+export function ehMensagemAutomatica(m: Pick<MensagemRegua, "direcao" | "conteudo" | "enviado_por_ia">): boolean {
+  if (m.direcao !== "saida" || m.enviado_por_ia) return false;
+  const texto = (m.conteudo ?? "").trim();
+  return PADROES_MENSAGEM_AUTOMATICA.some((re) => re.test(texto));
+}
+
+const FUSO_BRASILIA_MS = -3 * 60 * 60 * 1000; // America/Sao_Paulo, sem horário de verão desde 2019
+
+/** Hora (0-23) em Brasília. */
+export function horaBrasilia(data: Date): number {
+  return new Date(data.getTime() + FUSO_BRASILIA_MS).getUTCHours();
+}
+
+/** Momento em que a loja "abriu" hoje (horaInicio em Brasília), em UTC. */
+function aberturaDoDia(agora: Date, horaInicio: number): Date {
+  const local = new Date(agora.getTime() + FUSO_BRASILIA_MS);
+  const abertura = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), horaInicio, 0, 0);
+  return new Date(abertura - FUSO_BRASILIA_MS);
+}
+
+export function dentroDoHorario(agora: Date, cfg: ConfigRegua = CONFIG_REGUA_PADRAO): boolean {
+  const h = horaBrasilia(agora);
+  return h >= cfg.horaInicio && h < cfg.horaFim;
+}
+
+export function decidirAcaoRegua(
+  conversa: ConversaRegua,
+  mensagensOrdenadas: MensagemRegua[],
+  agora: Date,
+  cfg: ConfigRegua = CONFIG_REGUA_PADRAO
+): DecisaoRegua {
+  if (conversa.status !== "aberta") return { acao: "nada", motivo: "conversa fechada" };
+  if (conversa.nao_contatar) return { acao: "nada", motivo: "cliente pediu pra não ser contatado" };
+  if (conversa.ia_pausada) return { acao: "nada", motivo: "IA pausada nesta conversa" };
+  if (!dentroDoHorario(agora, cfg)) return { acao: "nada", motivo: "fora do horário" };
+
+  const mensagens = mensagensOrdenadas.filter((m) => !ehMensagemAutomatica(m));
+  if (mensagens.length === 0) return { acao: "nada", motivo: "sem mensagens" };
+
+  let idxUltimaEntrada = -1;
+  for (let i = mensagens.length - 1; i >= 0; i--) {
+    if (mensagens[i].direcao === "entrada") { idxUltimaEntrada = i; break; }
+  }
+  if (idxUltimaEntrada === -1) return { acao: "nada", motivo: "cliente nunca escreveu" };
+
+  const ultimaEntrada = mensagens[idxUltimaEntrada];
+  const tUltimaEntrada = new Date(ultimaEntrada.criado_em).getTime();
+  const agoraMs = agora.getTime();
+  if (agoraMs - tUltimaEntrada > cfg.janelaDias * 24 * 3600_000) {
+    return { acao: "nada", motivo: "passou de 3 dias desde a última mensagem do cliente" };
+  }
+
+  const pulados = new Set(conversa.ia_controle?.pulados ?? []);
+  const depois = mensagens.slice(idxUltimaEntrada + 1);
+
+  // 1) Cliente esperando: última mensagem é dele.
+  if (depois.length === 0) {
+    let idxInicioPendentes = idxUltimaEntrada;
+    while (idxInicioPendentes > 0 && mensagens[idxInicioPendentes - 1].direcao === "entrada") idxInicioPendentes--;
+    const pendentes = mensagens.slice(idxInicioPendentes, idxUltimaEntrada + 1);
+
+    const chave = `${ultimaEntrada.id}:responder`;
+    if (pulados.has(chave)) return { acao: "nada", motivo: "IA já avaliou e decidiu não responder" };
+
+    const temTexto = pendentes.some((m) => m.tipo === "texto" && (m.conteudo ?? "").trim().length > 0);
+    if (!temTexto) return { acao: "nada", motivo: "só áudio/foto — fica pra equipe" };
+
+    const inicioContagem = Math.max(tUltimaEntrada, aberturaDoDia(agora, cfg.horaInicio).getTime());
+    if (agoraMs - inicioContagem < cfg.esperaMinutos * 60_000) {
+      return { acao: "nada", motivo: "ainda dentro dos 6 minutos da equipe" };
+    }
+    return { acao: "responder", chave, ultimaEntradaId: ultimaEntrada.id, pendentes };
+  }
+
+  // 2) Cliente em silêncio depois da nossa última mensagem.
+  const encerrou = depois.some((m) => m.ia_tipo === "encerrar");
+  if (encerrou) return { acao: "nada", motivo: "já perguntou se quer encerrar" };
+
+  // Rodadas de mensagens nossas depois da última do cliente (intervalo de
+  // mais de 1h = rodada nova). A 1ª é a resposta; da 2ª em diante é
+  // follow-up — mesmo que a Julya tenha feito na mão. Assim a IA não manda
+  // um segundo follow-up em cima do follow-up da equipe.
+  const inicioRodadas: MensagemRegua[] = [];
+  for (let i = 0; i < depois.length; i++) {
+    const anterior = depois[i - 1];
+    if (!anterior || new Date(depois[i].criado_em).getTime() - new Date(anterior.criado_em).getTime() > 3600_000) inicioRodadas.push(depois[i]);
+  }
+  const followups = depois.filter((m) => m.ia_tipo === "followup" || inicioRodadas.indexOf(m) >= 1);
+
+  const ultimaSaida = depois[depois.length - 1];
+  const tUltimaSaida = new Date(ultimaSaida.criado_em).getTime();
+
+  if (followups.length === 0) {
+    const chave = `${ultimaEntrada.id}:followup`;
+    if (pulados.has(chave)) {
+      // Follow-up foi avaliado e pulado (ex: cliente disse que passa depois):
+      // não pergunta se quer encerrar — a conversa ficou combinada.
+      return { acao: "nada", motivo: "follow-up pulado pela IA" };
+    }
+    if (agoraMs - tUltimaSaida < cfg.followupHoras * 3600_000) return { acao: "nada", motivo: "aguardando 2h pro follow-up" };
+    return { acao: "followup", chave, ultimaEntradaId: ultimaEntrada.id, pendentes: [] };
+  }
+
+  const chave = `${ultimaEntrada.id}:encerrar`;
+  if (pulados.has(chave)) return { acao: "nada", motivo: "pergunta de encerrar pulada pela IA" };
+  if (agoraMs - tUltimaSaida < cfg.encerrarHoras * 3600_000) return { acao: "nada", motivo: "aguardando 1 dia pra perguntar se encerra" };
+  return { acao: "encerrar", chave, ultimaEntradaId: ultimaEntrada.id, pendentes: [] };
+}

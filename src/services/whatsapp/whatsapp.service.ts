@@ -3,7 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { registrarLog } from "./whatsapp.logs";
 import { processarAutomacaoNovaMensagem } from "./whatsapp.automacao";
-import { processarRespostaIA } from "@/services/ia/ia-atendimento-orquestrador.service";
 import { uploadMidiaWhatsapp, extensaoPorMimeType } from "./whatsapp-midia.service";
 import { getActiveProvider } from "./providers/provider-resolver";
 import { paraFormatoInternacionalBR, paraFormatoLocalBR } from "@/utils/telefone";
@@ -238,13 +237,14 @@ export async function enviarMensagem(input: {
   if (error) throw new Error(`Não foi possível registrar a mensagem: ${error.message}`);
   const mensagem: MensagemEnviada = { ...(data as unknown as WhatsappMensagem), motivoFalha: resultado.enviado ? null : resultado.motivo ?? "provedor recusou o envio" };
 
-  // Humano mandou mensagem nesta conversa — pausa a IA de atendimento
-  // aqui automaticamente. É um "assumir conversa" implícito: se alguém
-  // da equipe está respondendo na mão, a IA não deveria continuar
-  // respondendo em paralelo na mesma conversa.
+  // Humano respondeu: NÃO pausa mais a IA pra sempre (regra do dono, 21/12).
+  // A régua do atendimento (atendimento-regua.ts) só entra quando o cliente
+  // fica 6 minutos sem resposta de ninguém — se a equipe está respondendo,
+  // a IA não entra; se a equipe para, a IA volta. "Pausar IA" no chat
+  // continua funcionando pra tirar a IA de uma conversa de vez.
   await supabase
     .from("whatsapp_conversas")
-    .update({ ultima_mensagem_em: new Date().toISOString(), ia_pausada: true })
+    .update({ ultima_mensagem_em: new Date().toISOString() })
     .eq("id", input.conversaId);
 
   return mensagem;
@@ -262,6 +262,8 @@ export async function enviarMensagemIA(input: {
   telefone: string;
   texto: string;
   jidEnvio?: string | null;
+  /** Régua do atendimento (responder/followup/encerrar) — é o que a régua usa pra saber em que etapa a conversa está. */
+  iaTipo?: "responder" | "followup" | "encerrar" | null;
 }): Promise<WhatsappMensagem> {
   // Service Role — mesma razão da Fase 37/38: roda dentro do
   // processamento de webhook, sem sessão de usuário. Com o client de
@@ -289,6 +291,7 @@ export async function enviarMensagemIA(input: {
       status_entrega: resultado.enviado ? "enviado" : "erro",
       whatsapp_message_id: resultado.whatsappMessageId ?? null,
       enviado_por_ia: true,
+      ...(input.iaTipo ? { ia_tipo: input.iaTipo } : {}),
     })
     .select("*")
     .single();
@@ -372,7 +375,7 @@ export async function enviarMensagemComMidia(input: {
 
   await supabase
     .from("whatsapp_conversas")
-    .update({ ultima_mensagem_em: new Date().toISOString(), ia_pausada: true })
+    .update({ ultima_mensagem_em: new Date().toISOString() })
     .eq("id", input.conversaId);
 
   return { ...(data as unknown as WhatsappMensagem), motivoFalha: resultado.enviado ? null : resultado.motivo ?? "provedor recusou o envio" };
@@ -439,7 +442,7 @@ export async function enviarFotoCatalogo(input: {
 
   await supabase
     .from("whatsapp_conversas")
-    .update({ ultima_mensagem_em: new Date().toISOString(), ia_pausada: true })
+    .update({ ultima_mensagem_em: new Date().toISOString() })
     .eq("id", input.conversaId);
 
   return { ...(data as unknown as WhatsappMensagem), motivoFalha: resultado.enviado ? null : resultado.motivo ?? "provedor recusou o envio" };
@@ -627,16 +630,9 @@ export async function receberMensagemNormalizada(msg: MensagemRecebidaNormalizad
     console.error("Falha na automação de nova mensagem:", err);
   }
 
-  // IA de Atendimento — busca a conversa de novo porque a automação
-  // acima pode ter setado card_id/cliente_id que não existiam antes.
-  try {
-    const { data: conversaAtualizada } = await supabase.from("whatsapp_conversas").select("*").eq("id", conversa.id).maybeSingle();
-    if (conversaAtualizada) {
-      await processarRespostaIA(conversaAtualizada, msg.conteudo);
-    }
-  } catch (err) {
-    console.error("Falha na IA de atendimento:", err);
-  }
+  // IA de Atendimento: não responde mais na hora. Quem responde é o
+  // agendador (/api/cron/ia-atendimento, a cada minuto), depois de 6 minutos
+  // sem resposta da equipe — ver atendimento-agendador.service.ts.
 }
 
 type AdminClient = ReturnType<typeof createAdminClient>;

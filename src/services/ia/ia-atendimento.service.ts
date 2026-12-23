@@ -1,153 +1,159 @@
 import { executarPromptIA } from "@/services/ia/ia.service";
-import { buscarPrecoParaAtendimento } from "./ia-atendimento-busca.service";
-import { buscarValorTrocaParaAtendimento, pareceInteressadoEmTroca, pareceQuererEntenderProcessoDeTroca } from "./ia-atendimento-trocas.service";
-import { montarTextoComoFuncionaTroca } from "@/services/trade-in/como-funciona";
-import type { WhatsappMensagem } from "@/types";
+import type { TipoAcaoRegua } from "./atendimento-regua";
+
+/**
+ * IA de atendimento do WhatsApp da Neotec (reescrita em 23/12).
+ *
+ * Antes: respondia na hora, via só 6 mensagens e um "preço encontrado" por
+ * palavra-chave, e o prompt mandava NUNCA falar de boleto — justamente o
+ * que o anúncio "iPhone no Boleto" vende. Resultado: respostas genéricas,
+ * preço errado e cliente sem explicação.
+ *
+ * Agora: recebe o estoque do dia inteiro, as taxas do cartão, a conversa
+ * completa (com o que a Julya já disse) e as regras reais da loja, e
+ * responde curto, como a equipe responde, puxando o cliente pra loja.
+ */
 
 export interface RespostaIAAtendimento {
-  resposta: string;
+  /** enviar = manda `mensagem`; nao_enviar = a IA avaliou que não cabe mensagem agora. */
+  decisao: "enviar" | "nao_enviar";
+  mensagem: string | null;
+  /** Precisa de alguém da equipe (troca, desconto, conserto, reclamação, áudio importante...). */
+  chamarEquipe: boolean;
+  motivoEquipe: string | null;
+  motivoNaoEnviar: string | null;
   temperatura: "frio" | "morno" | "quente";
-  querHumano: boolean;
-  confiancaBaixa: boolean;
   sinaisDetectados: string[];
   objecao: string | null;
   resumo: string | null;
   proximaAcao: string | null;
-  /** Termo de busca no catálogo de fotos (ex: "13 preto seminovo"), quando a IA decide que mandar uma foto ajudaria — null se não for o caso. */
-  fotoSolicitada: string | null;
 }
 
-const PALAVRAS_IGNORADAS = [
-  "quanto", "custa", "custam", "voces", "vocês", "tem", "tem?", "preço", "preco", "de", "o", "a", "um", "uma", "quero", "queria",
-  "gostaria", "saber", "valor", "qual", "?",
-];
+export const INFORMACOES_LOJA_PADRAO = `NEOTEC — loja de iPhone (seminovo e lacrado), Android, iPad, Apple Watch, acessórios e assistência técnica.
+Endereço: Rua Rui Barbosa, 355, Centro, Araguari-MG (ao lado da Casa do Celular).
+Horário: segunda a sábado, das 9h às 19h, sem fechar pro almoço.
+Site: neotecbrasil.com
 
-/** Heurística simples pra extrair o que parece ser o nome de um produto da mensagem — sem chamar IA pra isso, só pra decidir SE vale a pena buscar preço. */
-function extrairTermoBusca(mensagem: string): string {
-  return mensagem
-    .toLowerCase()
-    .replace(/[?!.,]/g, "")
-    .split(/\s+/)
-    .filter((palavra) => !PALAVRAS_IGNORADAS.includes(palavra) && palavra.length > 1)
-    .join(" ")
-    .trim();
+FORMAS DE PAGAMENTO
+- À vista (Pix ou dinheiro) ou cartão de crédito em até 18x (com as taxas da tabela; os valores de 12x e 18x já vêm calculados no estoque).
+- Boleto (crediário próprio, só iPhone): o cliente passa por uma análise de crédito e, aprovado, dá uma entrada e parcela o restante em até 12x no boleto. Ao terminar de pagar, o aparelho é dele. A entrada mínima costuma ser a partir de R$600.
+- Locação (só iPhone): também passa por análise, mas NÃO consulta SPC. Aprovado, deixa um caução e paga 12 parcelas. No fim das 12, pode ficar com o aparelho, renovar por mais 12 trocando de modelo, ou devolver e receber o caução de volta, conforme o contrato.
+- A análise do boleto e da locação é feita PESSOALMENTE na loja, com o cliente presente, e o resultado sai na hora. Não dá pra fazer por WhatsApp. Não existe valor de parcela de boleto/locação antes da análise — nunca invente.
+- Android: só à vista ou no cartão (não entra no boleto nem na locação).
+
+TROCA (aparelho usado como parte do pagamento)
+- A loja aceita iPhone na troca. Pra avaliar, peça: modelo, armazenamento, saúde da bateria e se tem peça trocada ou quebrada. Quem passa o valor da troca é a equipe — você nunca diz quanto vale o aparelho do cliente.
+
+ASSISTÊNCIA TÉCNICA
+- Tela, bateria, placa, Face ID, conector, vidro traseiro, envelopamento etc. Orçamento só vendo o aparelho na loja ou com a equipe — você não passa valor de conserto.`;
+
+export function montarSistemaAtendimento(informacoesLoja: string): string {
+  return `Você atende o WhatsApp da Neotec, loja de celulares em Araguari-MG. Você escreve como alguém da equipe da loja (não diga que é robô nem invente nome; se perguntarem, diga que é o atendimento da Neotec).
+
+${informacoesLoja}
+
+COMO ESCREVER (isso é o mais importante)
+- Curto e direto, como WhatsApp de vendedor bom: 1 a 4 frases. Sem textão, sem lista enorme, no máximo 1 emoji e só se combinar.
+- Responda primeiro o que o cliente perguntou, com o dado real (modelo, preço, como funciona). Depois conduza com UMA pergunta só.
+- O objetivo é trazer o cliente pra loja (pra ver o aparelho, fazer a análise do boleto/locação, avaliar a troca) ou fechar a venda. Ofereça dois horários simples ("hoje à tarde ou amanhã de manhã?"), sempre dentro do horário da loja.
+- Não repita o que a loja já disse na conversa, não repita saudação se a conversa já começou, não se apresente de novo. Use o primeiro nome do cliente só se ele aparecer na conversa ou no cadastro e parecer nome de gente.
+- Português do Brasil, natural, sem formalidade de robô (evite "Prezado", "Estou à disposição", "Como posso te ajudar hoje?").
+- Bom dia até 12h, boa tarde até 18h, boa noite depois — só se for a primeira mensagem do dia pra esse cliente.
+
+PREÇOS E ESTOQUE
+- Use SÓ os preços e modelos da lista ESTOQUE DE HOJE. Fale "a partir de R$X à vista" (o menor valor da linha). Pode citar 12x e 18x no cartão com os valores da linha. Nunca arredonde nem calcule outro número.
+- Se o modelo pedido não está na lista: diga que no momento não tem e ofereça o mais próximo que tem (1 ou 2 opções).
+- Seminovo x lacrado: deixe claro qual é. Bateria e cor: só o que estiver na lista.
+- Nunca prometa reserva, desconto, brinde, prazo de chegada ou valor de troca. Isso é com a equipe.
+- Se o cliente veio do anúncio do boleto e não disse o modelo: explique o boleto e a locação em poucas linhas, pergunte qual iPhone ele quer e quando pode vir fazer a análise.
+- Se o cliente mandou o formulário do anúncio (entrada, valor mensal, modelo): use esses dados — diga o "a partir de" do modelo que ele quer e chame pra fazer a análise na loja.
+
+QUANDO CHAMAR A EQUIPE (chamar_equipe = true)
+- Valor de troca, desconto, negociação, conserto/orçamento, reclamação, garantia, pagamento de parcela/boleto já existente, cliente pediu pra falar com pessoa, ou qualquer coisa que você não sabe.
+- Nesses casos, mande uma mensagem curta e útil ("Vou ver isso com a equipe e já te retorno") e, se fizer sentido, peça o que a equipe vai precisar (ex: modelo, armazenamento, bateria e se tem peça trocada, pra avaliar a troca).
+
+QUANDO NÃO ENVIAR (decisao = "nao_enviar")
+- Mensagem pessoal pro dono/equipe (assunto que não é de cliente), propaganda de outra empresa, robô de outra empresa, banco, fornecedor, spam.
+- Conversa resolvida ou combinada: cliente disse que passa depois, depois do Natal, que vai ver e retorna, agradeceu e encerrou, já está a caminho da loja, ou a equipe já marcou com ele.
+- Em follow-up: se a equipe já fez um follow-up depois da última mensagem do cliente, ou se não faz sentido cobrar o cliente agora.
+
+TIPOS DE TAREFA
+- "responder": o cliente mandou mensagem e ninguém respondeu há mais de 6 minutos. Responda tudo o que ele mandou desde a última resposta da loja, numa mensagem só. Se ele mandou áudio ou foto junto com texto, responda o texto; não finja que ouviu o áudio nem viu a foto.
+- "followup": o cliente não responde há mais de 2 horas. Mande UMA mensagem curta retomando exatamente o assunto dele (modelo, valor, simulação), com uma pergunta fácil. Nada de "conseguiu ver as opções?" genérico.
+- "encerrar": o cliente não responde há 1 dia depois do follow-up. Pergunte com gentileza se ele ainda tem interesse ou se pode encerrar o atendimento, deixando a porta aberta.
+
+Responda APENAS com um JSON:
+{"decisao": "enviar"|"nao_enviar", "mensagem": "texto pro cliente ou null", "chamar_equipe": true|false, "motivo_equipe": "frase curta ou null", "motivo_nao_enviar": "frase curta ou null", "temperatura": "frio"|"morno"|"quente", "sinais": ["perguntou_preco"|"perguntou_disponibilidade"|"pediu_condicao_pagamento"|"informou_compra_hoje"|"pediu_reserva"|"comparou_modelos"], "objecao": "preco"|null, "resumo": "1 frase: o que o cliente quer e em que pé está", "proxima_acao": "1 frase curta ou null"}`;
 }
 
-function montarPromptSistemaAtendimento(promptNegocio: string | null): string {
-  return `Você é o atendente virtual de uma assistência técnica e loja de celulares (Neotec). Responda em português do Brasil, tom cordial e direto, como uma pessoa de verdade atenderia — sem parecer robótico, sem excesso de formalidade.
+export function montarPromptAtendimento(input: {
+  tipo: TipoAcaoRegua;
+  transcricao: string;
+  estoque: string;
+  agoraBrasilia: string;
+  nomeCliente?: string | null;
+}): string {
+  return `Agora: ${input.agoraBrasilia} (horário de Brasília).
+Tarefa: ${input.tipo}
+${input.nomeCliente ? `Nome do cliente no cadastro: ${input.nomeCliente}\n` : ""}
+ESTOQUE DE HOJE (preço à vista; 12x e 18x no cartão já calculados):
+${input.estoque}
 
-${promptNegocio ? `INFORMAÇÕES DO NEGÓCIO (definidas pelo dono):\n${promptNegocio}\n` : ""}
-
-REGRAS QUE VOCÊ NUNCA PODE QUEBRAR:
-
-1. NUNCA invente um preço. Se não vier nenhum "PREÇO ENCONTRADO" nesta conversa, você NÃO SABE o preço — diga isso com naturalidade (ex: "deixa eu confirmar isso com a equipe") e marque confianca_baixa como true.
-
-2. Se o cliente disser, de qualquer jeito, que quer falar com uma pessoa/atendente/humano — marque quer_humano como true e responda algo breve tipo "Já te encaminho com alguém da equipe!", sem insistir em continuar sozinho.
-
-3. Se você não tiver certeza de como responder algo (pergunta fora do que você sabe, reclamação, negociação de preço complexa, qualquer coisa emocionalmente delicada) — marque confianca_baixa como true e dê uma resposta breve e gentil dizendo que vai verificar, SEM tentar resolver sozinho.
-
-4. Se o cliente disser que achou caro ou reclamar do preço — NÃO desiste da venda. Responda perguntando qual valor ele tinha em mente, oferecendo verificar a melhor condição (ex: "Entendi. Pra eu te ajudar melhor, qual valor você estava pensando? Vou ver a melhor opção pra você."). Marque objecao como "preco".
-
-5. Sempre que citar um preço, deixe claro que é o valor praticado no site da Neotec (neotecbrasil.com) — e se vier parcelamento junto no PREÇO ENCONTRADO, mencione também (ex: "R$ 2.999 à vista no site, ou em até 10x sem juros"). Isso reforça confiança e já direciona o cliente pra fechar por lá.
-
-6. Se o cliente perguntar quanto a Neotec paga/dá de troca por um aparelho dele: NUNCA invente um valor de troca. Se vier um "VALOR DE TROCA ENCONTRADO" nesta conversa, use exatamente esse número, deixando claro que é uma estimativa pro aparelho em ótimo estado e que o valor final depende de uma avaliação física (ex: "em ótimo estado, seu aparelho vale até R$X de troca — o valor final é confirmado quando trouxer pra avaliarmos"). Pode perguntar sobre o estado (tela, bateria, se liga normal) pra deixar a conversa mais completa, mas sem recalcular nada sozinha. Se vier "nenhum valor de troca encontrado", diga exatamente que esse aparelho precisa de uma avaliação da equipe pra informarem o valor, e marque confianca_baixa como true.
-
-7. Se o cliente perguntar COMO FUNCIONA a troca (o processo, as formas de pagamento, não só o valor), e vier um "COMO FUNCIONA A TROCA" nesta conversa, explique as 3 formas usando exatamente essas informações (pode resumir/adaptar o tom, mas sem inventar uma 4ª forma nem mudar as regras descritas). Termine perguntando qual das 3 formas faz mais sentido pra ela, ou oferecendo encaminhar pra equipe se preferir.
-
-CLASSIFICAÇÃO DE TEMPERATURA (campo temperatura):
-- "quente": cliente quer comprar, perguntou forma de pagamento, pediu pra reservar o aparelho, ou está comparando modelos ativamente pra decidir.
-- "morno": cliente está pesquisando, perguntando preço sem urgência, ainda avaliando.
-- "frio": só pediu uma informação pontual, sem sinal de intenção de compra.
-
-QUANDO O LEAD ESTIVER QUENTE, TENTE FECHAR A VENDA VOCÊ MESMA — não fica só respondendo passivamente. Pergunta ativamente o que falta pra ele decidir (forma de pagamento, se quer reservar, se tem alguma dúvida final), sem ser insistente ou forçar. Só pare de tentar fechar e chame um humano se o cliente pedir explicitamente, ou se aparecer algo que você não sabe responder.
-
-FOTO: se mandar uma foto do aparelho ajudaria a conversa (cliente perguntou "tem foto?", está decidindo entre cores, ou claramente se beneficiaria de ver o aparelho), preencha o campo foto_solicitada com um termo de busca curto pro catálogo (ex: "13 preto seminovo", "15 pro max azul") — o sistema busca e manda automaticamente se achar. Se não tiver certeza ou não fizer sentido nesse momento, deixe null. Nunca descreva uma foto que você não tem certeza que existe.
-
-SINAIS DE COMPRA (campo sinais — pode ter mais de um, ou lista vazia):
-- "perguntou_preco": perguntou quanto custa algum aparelho
-- "perguntou_disponibilidade": perguntou se tem em estoque/disponível
-- "pediu_condicao_pagamento": perguntou sobre parcelamento, cartão, pix, forma de pagamento
-- "informou_compra_hoje": disse que quer/vai comprar hoje ou agora
-- "pediu_reserva": pediu pra guardar/reservar um aparelho específico
-- "comparou_modelos": perguntou a diferença entre dois ou mais modelos, ou pediu comparação
-
-Responda APENAS com um JSON no formato:
-{"resposta": "...", "temperatura": "frio"|"morno"|"quente", "quer_humano": true|false, "confianca_baixa": true|false, "sinais": ["perguntou_preco", ...], "objecao": "preco"|null, "resumo": "resumo curto (1 frase) do que esse cliente quer e em que pé está a conversa", "proxima_acao": "o que fazer a seguir com esse lead, 1 frase curta, ou null se não houver ação clara", "foto_solicitada": "termo de busca"|null}`;
+CONVERSA (mais antiga primeiro):
+${input.transcricao}`;
 }
 
-/**
- * Gera a resposta da IA de atendimento pra uma mensagem de cliente.
- * Busca preço ANTES de chamar a IA (RAG simples: recupera primeiro,
- * gera depois) — a IA nunca "adivinha" preço, só repete o que veio de
- * uma consulta real ao banco, injetada no prompt como fato.
- */
 export async function gerarRespostaAtendimento(input: {
-  mensagemCliente: string;
-  historico: Pick<WhatsappMensagem, "direcao" | "conteudo">[];
-  promptNegocio: string | null;
+  tipo: TipoAcaoRegua;
+  transcricao: string;
+  estoque: string;
+  agoraBrasilia: string;
+  informacoesLoja?: string | null;
+  nomeCliente?: string | null;
 }): Promise<RespostaIAAtendimento> {
-  const termoBusca = extrairTermoBusca(input.mensagemCliente);
-  const interessadoEmTroca = pareceInteressadoEmTroca(input.mensagemCliente);
-  const querEntenderProcesso = pareceQuererEntenderProcessoDeTroca(input.mensagemCliente);
-
-  const [precosEncontrados, valorTroca] = await Promise.all([
-    termoBusca.length >= 2 ? buscarPrecoParaAtendimento(termoBusca) : Promise.resolve([]),
-    interessadoEmTroca && termoBusca.length >= 2 ? buscarValorTrocaParaAtendimento(termoBusca) : Promise.resolve(null),
-  ]);
-
-  const contextoPreco = precosEncontrados.length > 0
-    ? `\nPREÇO ENCONTRADO (use exatamente estes dados, nunca outros, nunca arredonde — esse é o valor praticado no site neotecbrasil.com, sempre deixe isso claro pro cliente):\n${
-        precosEncontrados.length > 1
-          ? `Esse modelo tem ${precosEncontrados.length} variantes de preço diferente — SEMPRE fale "a partir de R$ ${Math.min(...precosEncontrados.map((p) => p.preco)).toFixed(2)}" (o menor valor da lista abaixo), nunca cite um valor do meio da lista como se fosse o único ou o principal.\n`
-          : ""
-      }${precosEncontrados
-        .map((p) => `- ${p.modelo} ${p.detalhes} — R$ ${p.preco.toFixed(2)} à vista${p.parcelamento ? `, ou ${p.parcelamento}` : ""} (fonte: ${p.fornecedorOuOrigem}, ${p.dataReferencia})`)
-        .join("\n")}`
-    : "\nNenhum preço encontrado nas fontes disponíveis pra essa pergunta.";
-
-  const contextoTroca = !interessadoEmTroca
-    ? ""
-    : valorTroca
-      ? `\nVALOR DE TROCA ENCONTRADO (use exatamente este número, nunca outro): ${valorTroca.modelo} — até R$ ${valorTroca.valorEstimadoOtimoEstado.toFixed(2)} de troca, aparelho em ótimo estado (motor oficial de trade-in da Neotec).`
-      : `\nNenhum valor de troca encontrado nas fontes disponíveis pra essa pergunta.`;
-
-  const contextoComoFunciona = querEntenderProcesso ? `\nCOMO FUNCIONA A TROCA:\n${montarTextoComoFuncionaTroca()}` : "";
-
-  const historicoTexto = input.historico
-    .slice(-6)
-    .map((m) => `${m.direcao === "entrada" ? "Cliente" : "Loja"}: ${m.conteudo}`)
-    .join("\n");
-
-  const prompt = `${historicoTexto ? `Histórico recente da conversa:\n${historicoTexto}\n\n` : ""}Mensagem nova do cliente: "${input.mensagemCliente}"
-${contextoPreco}${contextoTroca}${contextoComoFunciona}`;
-
   const resultado = await executarPromptIA({
     modulo: "atendimento",
-    prompt,
-    sistema: montarPromptSistemaAtendimento(input.promptNegocio),
+    prompt: montarPromptAtendimento(input),
+    sistema: montarSistemaAtendimento(input.informacoesLoja?.trim() || INFORMACOES_LOJA_PADRAO),
     formatoJson: true,
-    temperatura: 0.4,
+    temperatura: 0.3,
+    maxTokens: 800,
   });
 
+  return interpretarResposta(resultado.texto);
+}
+
+export function interpretarResposta(texto: string): RespostaIAAtendimento {
   try {
-    const parsed = JSON.parse(resultado.texto) as Record<string, unknown>;
+    const limpo = texto.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "");
+    const p = JSON.parse(limpo) as Record<string, unknown>;
+    const mensagem = typeof p.mensagem === "string" && p.mensagem.trim() ? p.mensagem.trim() : null;
+    const decisao = p.decisao === "enviar" && mensagem ? "enviar" : "nao_enviar";
+    // Trava final: nunca manda texto com marcador de template sem preencher (o "{nome}" de setembro).
+    if (decisao === "enviar" && /\{[a-z_]+\}/i.test(mensagem ?? "")) {
+      return { ...vazio(), chamarEquipe: true, motivoEquipe: "IA gerou mensagem com campo sem preencher", motivoNaoEnviar: "mensagem com {campo}" };
+    }
     return {
-      resposta: typeof parsed.resposta === "string" ? parsed.resposta : "Só um momento, já te respondo!",
-      temperatura: parsed.temperatura === "quente" || parsed.temperatura === "morno" ? parsed.temperatura : "frio",
-      querHumano: parsed.quer_humano === true,
-      confiancaBaixa: parsed.confianca_baixa === true,
-      sinaisDetectados: Array.isArray(parsed.sinais) ? parsed.sinais.filter((s): s is string => typeof s === "string") : [],
-      objecao: typeof parsed.objecao === "string" ? parsed.objecao : null,
-      resumo: typeof parsed.resumo === "string" ? parsed.resumo : null,
-      proximaAcao: typeof parsed.proxima_acao === "string" ? parsed.proxima_acao : null,
-      fotoSolicitada: typeof parsed.foto_solicitada === "string" ? parsed.foto_solicitada : null,
+      decisao,
+      mensagem: decisao === "enviar" ? mensagem : null,
+      chamarEquipe: p.chamar_equipe === true,
+      motivoEquipe: typeof p.motivo_equipe === "string" ? p.motivo_equipe : null,
+      motivoNaoEnviar: typeof p.motivo_nao_enviar === "string" ? p.motivo_nao_enviar : null,
+      temperatura: p.temperatura === "quente" || p.temperatura === "morno" ? p.temperatura : "frio",
+      sinaisDetectados: Array.isArray(p.sinais) ? p.sinais.filter((s): s is string => typeof s === "string") : [],
+      objecao: typeof p.objecao === "string" ? p.objecao : null,
+      resumo: typeof p.resumo === "string" ? p.resumo : null,
+      proximaAcao: typeof p.proxima_acao === "string" ? p.proxima_acao : null,
     };
   } catch {
-    // Formato inesperado da IA — trata como "não sei responder", nunca
-    // manda algo não estruturado direto pro cliente.
-    return {
-      resposta: "Já te encaminho com alguém da equipe!", temperatura: "frio", querHumano: false, confiancaBaixa: true,
-      sinaisDetectados: [], objecao: null, resumo: null, proximaAcao: null, fotoSolicitada: null,
-    };
+    // Formato inesperado: não manda nada pro cliente, só avisa a equipe.
+    return { ...vazio(), chamarEquipe: true, motivoEquipe: "IA respondeu em formato inválido", motivoNaoEnviar: "formato inválido" };
   }
+}
+
+function vazio(): RespostaIAAtendimento {
+  return {
+    decisao: "nao_enviar", mensagem: null, chamarEquipe: false, motivoEquipe: null, motivoNaoEnviar: null,
+    temperatura: "frio", sinaisDetectados: [], objecao: null, resumo: null, proximaAcao: null,
+  };
 }

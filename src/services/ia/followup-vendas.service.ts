@@ -50,6 +50,14 @@ export async function processarFollowupsDeVenda(): Promise<{ processados: number
     return { processados: 0, enviados: 0, bloqueados };
   }
 
+  // Desde 23/12 os follow-ups do WhatsApp são da régua nova do atendimento
+  // (atendimento-agendador.service.ts: 1 follow-up em 2h, pergunta de
+  // encerrar em 1 dia, máximo 3 dias). Esta sequência antiga (D+0/D+1/D+3/D+5,
+  // a que mandou "Oi {nome}" em setembro) não roda mais junto pra não
+  // mandar mensagem dobrada pro cliente.
+  bloqueados.substituido_pela_regua_do_atendimento = 1;
+  if (bloqueados.substituido_pela_regua_do_atendimento) return { processados: 0, enviados: 0, bloqueados };
+
   if (modo !== "automatico") {
     bloqueados.modo_assistente = 1;
     return { processados: 0, enviados: 0, bloqueados };
