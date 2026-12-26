@@ -22,7 +22,7 @@ export const ANUNCIOS_NEONEX = [
     mensagemRapida: "Oi! Vi o vídeo do restaurante e quero um sistema assim pro meu.",
     palavras: ["restaurante", "lanchonete", "pizzaria", "delivery", "cardapio", "hamburgueria", "espetinho", "ifood", "99food", "marmita", "comida"],
     oQueOferece:
-      "Sistema para restaurante igual ao que a Neonex montou para o Shopping dos Espetos, em Araguari: IA no WhatsApp que manda o cardápio e fecha o pedido, o pedido cai no sistema e sai no setor certo da cozinha, o motoboy recebe o aviso no celular, cardápio no site e mesa com QR Code.",
+      "Sistema completo para restaurante, com todos os pedidos caindo num lugar só: (1) pedido pelo QR Code na mesa, (2) IA no WhatsApp que manda o cardápio e fecha o pedido, (3) site próprio com cardápio e pedido online, (4) impressão na cozinha em cada setor (espetos, pizzas, bebidas…) e aviso pro motoboy no celular, (5) integração com iFood e 99Food. No Shopping dos Espetos, em Araguari, já funcionam o QR Code na mesa, a IA no WhatsApp, o site com cardápio e pedido e a impressão por setor. O iFood e o 99Food são algo que a Neonex integra: não diga que já roda no Shopping dos Espetos. Na primeira mensagem, cite o pacote em uma frase curta; detalhe cada parte só quando fizer sentido na conversa.",
     perguntas: [
       "Qual o nome do restaurante e em que cidade fica?",
       "Hoje vocês recebem pedido por onde? (WhatsApp, telefone, iFood…)",

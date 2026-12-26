@@ -130,6 +130,8 @@ describe("dados e prompt", () => {
     expect(sistema).toContain("Nunca fale preço");
     expect(sistema).toContain("Nunca diga que é uma pessoa");
     expect(sistema).toContain("Shopping dos Espetos");
+    for (const parte of ["QR Code na mesa", "IA no WhatsApp", "site próprio", "cada setor", "iFood e 99Food"]) expect(sistema).toContain(parte);
+    expect(sistema).toContain("não diga que já roda no Shopping dos Espetos");
     const usuario = montarPromptUsuarioNeonex({
       anuncio: "restaurante", dados: DADOS_VAZIOS, callMarcada: null,
       horariosLivres: ["2026-12-28T12:00:00.000Z"], historico: [], mensagemNova: "oi",
