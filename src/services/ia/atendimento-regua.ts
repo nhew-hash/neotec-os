@@ -5,7 +5,7 @@
  *   sem resposta de ninguém. Se a Julya (ou qualquer pessoa da equipe)
  *   responder, a IA não entra; se a equipe parar de responder e o cliente
  *   mandar mensagem de novo, a IA volta depois dos mesmos 6 minutos.
- * - Só trabalha até as 20h (horário de Brasília). Mensagem que chega de
+ * - Só trabalha até as 20h (sábado até as 14h), horário de Brasília. Mensagem que chega de
  *   noite conta os 6 minutos a partir da abertura (9h), pra equipe ter a
  *   chance de responder primeiro de manhã.
  * - Follow-up no máximo 3 dias: responde na hora (6 min), manda UM
@@ -40,6 +40,8 @@ export interface ConfigRegua {
   esperaMinutos: number;
   horaInicio: number;
   horaFim: number;
+  /** Sábado a loja fecha mais cedo (regra do dono, 26/12: "sábado até 14"). */
+  horaFimSabado: number;
   followupHoras: number;
   encerrarHoras: number;
   janelaDias: number;
@@ -49,6 +51,7 @@ export const CONFIG_REGUA_PADRAO: ConfigRegua = {
   esperaMinutos: 6,
   horaInicio: 9,
   horaFim: 20,
+  horaFimSabado: 14,
   followupHoras: 2,
   encerrarHoras: 24,
   janelaDias: 3,
@@ -87,8 +90,10 @@ function aberturaDoDia(agora: Date, horaInicio: number): Date {
 }
 
 export function dentroDoHorario(agora: Date, cfg: ConfigRegua = CONFIG_REGUA_PADRAO): boolean {
-  const h = horaBrasilia(agora);
-  return h >= cfg.horaInicio && h < cfg.horaFim;
+  const local = new Date(agora.getTime() + FUSO_BRASILIA_MS);
+  const h = local.getUTCHours();
+  const fim = local.getUTCDay() === 6 ? cfg.horaFimSabado : cfg.horaFim;
+  return h >= cfg.horaInicio && h < fim;
 }
 
 export function decidirAcaoRegua(

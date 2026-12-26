@@ -31,7 +31,7 @@ export interface RespostaIAAtendimento {
 
 export const INFORMACOES_LOJA_PADRAO = `NEOTEC — loja de iPhone (seminovo e lacrado), Android, iPad, Apple Watch, acessórios e assistência técnica.
 Endereço: Rua Rui Barbosa, 355, Centro, Araguari-MG (ao lado da Casa do Celular).
-Horário: segunda a sábado, das 9h às 19h, sem fechar pro almoço.
+Horário: segunda a sexta, das 9h às 19h; sábado, das 9h às 14h; sem fechar pro almoço.
 Site: neotecbrasil.com
 
 FORMAS DE PAGAMENTO
