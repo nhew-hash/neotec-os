@@ -38,6 +38,13 @@ describe("régua do atendimento", () => {
     expect(decidirAcaoRegua(aberta, noite, new Date(brt(23, 9, 7))).acao).toBe("responder");
   });
 
+  it("sábado só até as 14h", () => {
+    // 26/12/2026 é sábado
+    const conversa = [msg("entrada", brt(26, 13, 0))];
+    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(26, 13, 7))).acao).toBe("responder");
+    expect(decidirAcaoRegua(aberta, [msg("entrada", brt(26, 14, 10))], new Date(brt(26, 14, 20))).acao).toBe("nada");
+  });
+
   it("só áudio fica pra equipe", () => {
     const d = decidirAcaoRegua(aberta, [msg("entrada", brt(23, 10, 0), "[audio]", { tipo: "audio" })], new Date(brt(23, 10, 30)));
     expect(d.acao).toBe("nada");
