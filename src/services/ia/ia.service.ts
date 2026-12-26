@@ -13,6 +13,10 @@ const MAX_TENTATIVAS = 3;
 const CUSTO_POR_MIL_TOKENS: Record<string, { entrada: number; saida: number }> = {
   "gpt-4o-mini": { entrada: 0.00015, saida: 0.0006 },
   "gpt-4o": { entrada: 0.0025, saida: 0.01 },
+  "gpt-4.1": { entrada: 0.002, saida: 0.008 },
+  "gpt-4.1-mini": { entrada: 0.0004, saida: 0.0016 },
+  "gpt-6.1-terra": { entrada: 0.001, saida: 0.005 },
+  "gpt-6.2-sol": { entrada: 0.002, saida: 0.01 },
   "claude-sonnet-4-5": { entrada: 0.003, saida: 0.015 },
   "claude-haiku-4-5": { entrada: 0.0008, saida: 0.004 },
 };
