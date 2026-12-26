@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarMensagemIA } from "@/services/whatsapp/whatsapp.service";
 import { aplicarSinaisScore } from "@/services/crm-pipeline/crm-score.service";
+import { notificarNovaMensagem } from "@/services/push/push.service";
 import { gerarRespostaAtendimento, type RespostaIAAtendimento } from "./ia-atendimento.service";
 import { CONFIG_REGUA_PADRAO, decidirAcaoRegua, dentroDoHorario, ehMensagemAutomatica, type MensagemRegua } from "./atendimento-regua";
 import { carregarEstoqueResumido, carregarTaxasCartao, formatarEstoqueParaPrompt, montarTranscricao, type MensagemTranscricao } from "./atendimento-contexto.service";
@@ -214,9 +215,28 @@ async function processarConversa(
 }
 
 async function atualizarCrm(supabase: Admin, conversa: ConversaLinha, resposta: RespostaIAAtendimento): Promise<void> {
-  if (resposta.chamarEquipe && conversa.card_id) {
-    const quando = new Date(Date.now() + 15 * 60_000).toISOString();
-    await supabase.from("crm_followups").insert({ card_id: conversa.card_id, data_agendada: quando, motivo: `🤖 IA pediu ajuda: ${resposta.motivoEquipe ?? "ver conversa"}` });
+  if (resposta.chamarEquipe) {
+    // Aviso NA HORA no celular da equipe (antes só ia pro CRM e o aviso
+    // saía 15-50 min depois, e a Julya não sabia que a IA tinha passado o caso).
+    try {
+      await notificarNovaMensagem({
+        conversaId: conversa.id,
+        tipo: "texto",
+        resumo: `🤖 A IA precisa de você: ${resposta.motivoEquipe ?? "ver a conversa"}`,
+        telefone: conversa.telefone,
+      });
+    } catch (err) {
+      console.error("Falha no aviso de ajuda da IA:", err);
+    }
+    if (conversa.card_id) {
+      // Já avisado agora: marca push_enviado_em pra não avisar de novo daqui a pouco.
+      await supabase.from("crm_followups").insert({
+        card_id: conversa.card_id,
+        data_agendada: new Date().toISOString(),
+        motivo: `🤖 IA pediu ajuda: ${resposta.motivoEquipe ?? "ver conversa"}`,
+        push_enviado_em: new Date().toISOString(),
+      });
+    }
   }
   if (conversa.cliente_id) {
     await supabase.from("clientes").update({ temperatura: resposta.temperatura }).eq("id", conversa.cliente_id);
