@@ -54,7 +54,7 @@ async function respeitarEspacamentoAntiBan(admin: ReturnType<typeof createAdminC
   return { id: linha.id };
 }
 
-export async function enviarMensagemProstec(telefone: string, texto: string): Promise<{ enviado: boolean; motivo?: string }> {
+export async function enviarMensagemProstec(telefone: string, texto: string): Promise<{ enviado: boolean; motivo?: string; idMensagem?: string | null }> {
   const admin = createAdminClient();
   try {
     const linha = await respeitarEspacamentoAntiBan(admin);
@@ -65,13 +65,19 @@ export async function enviarMensagemProstec(telefone: string, texto: string): Pr
     const data = await response.json().catch(() => ({}));
     if (!response.ok) return { enviado: false, motivo: data?.erro ?? "Bridge da Prostec recusou o envio" };
 
+    // Marca o id da mensagem como "já vista": quando o Bridge devolver o
+    // eco fromMe dela, /mensagem-saida reconhece que foi o próprio sistema
+    // (e não alguém respondendo pelo celular) e não tira a conversa da IA.
+    const idMensagem = typeof data?.idMensagem === "string" ? data.idMensagem : null;
+    if (idMensagem) await admin.from("prostec_mensagens_processadas").insert({ message_id: idMensagem });
+
     if (linha) {
       await admin
         .from("integracoes_whatsapp_prostec")
         .update({ status: "conectado", ultima_conexao: new Date().toISOString(), ultimo_envio_em: new Date().toISOString() })
         .eq("id", linha.id);
     }
-    return { enviado: true };
+    return { enviado: true, idMensagem };
   } catch (err) {
     return { enviado: false, motivo: err instanceof Error ? `Bridge da Prostec inacessível: ${err.message}` : "Bridge da Prostec inacessível" };
   }

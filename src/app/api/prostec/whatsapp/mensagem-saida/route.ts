@@ -27,6 +27,18 @@ export async function POST(request: NextRequest) {
 
     const admin = createAdminClient();
 
+    // Eco do que o próprio sistema mandou: enviarMensagemProstec grava o id
+    // da mensagem logo depois que o Bridge responde. O eco às vezes chega
+    // antes dessa gravação, então espera um pouco antes de concluir que foi
+    // alguém respondendo pelo celular (mesma ideia da rota da loja).
+    if (idExterno) {
+      for (let tentativa = 0; tentativa < 3; tentativa++) {
+        const { data: jaVisto } = await admin.from("prostec_mensagens_processadas").select("message_id").eq("message_id", idExterno).maybeSingle();
+        if (jaVisto) return NextResponse.json({ ok: true, eco: true });
+        if (tentativa < 2) await new Promise((r) => setTimeout(r, 700));
+      }
+    }
+
     const chaveIdempotencia = idExterno ?? createHash("sha256").update(`saida:${telefone}:${conteudo}:${Math.floor(Date.now() / 60_000)}`).digest("hex");
     const { error: erroInsert } = await admin.from("prostec_mensagens_processadas").insert({ message_id: chaveIdempotencia });
     if (erroInsert) {
