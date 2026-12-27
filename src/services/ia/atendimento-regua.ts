@@ -5,9 +5,10 @@
  *   sem resposta de ninguém. Se a Julya (ou qualquer pessoa da equipe)
  *   responder, a IA não entra; se a equipe parar de responder e o cliente
  *   mandar mensagem de novo, a IA volta depois dos mesmos 6 minutos.
- * - Só trabalha até as 20h (sábado até as 14h), horário de Brasília. Mensagem que chega de
- *   noite conta os 6 minutos a partir da abertura (9h), pra equipe ter a
- *   chance de responder primeiro de manhã.
+ * - Responde 24h por dia, todo dia (regra do dono, 26/12: "deixa a IA
+ *   ligada 24h"): de noite também espera os 6 minutos e responde.
+ * - Follow-up e a pergunta de encerrar só saem de dia (9h às 20h, sábado
+ *   até as 14h), pra IA não chamar cliente parado de madrugada.
  * - Follow-up no máximo 3 dias: responde na hora (6 min), manda UM
  *   follow-up depois de 2h sem resposta do cliente, e depois de 1 dia sem
  *   resposta pergunta se quer encerrar o atendimento. Depois disso, nada.
@@ -42,6 +43,8 @@ export interface ConfigRegua {
   horaFim: number;
   /** Sábado a loja fecha mais cedo (regra do dono, 26/12: "sábado até 14"). */
   horaFimSabado: number;
+  /** Responder cliente esperando a qualquer hora. O horário acima vale só pra follow-up e encerrar. */
+  responder24h: boolean;
   followupHoras: number;
   encerrarHoras: number;
   janelaDias: number;
@@ -52,6 +55,7 @@ export const CONFIG_REGUA_PADRAO: ConfigRegua = {
   horaInicio: 9,
   horaFim: 20,
   horaFimSabado: 14,
+  responder24h: true,
   followupHoras: 2,
   encerrarHoras: 24,
   janelaDias: 3,
@@ -105,7 +109,8 @@ export function decidirAcaoRegua(
   if (conversa.status !== "aberta") return { acao: "nada", motivo: "conversa fechada" };
   if (conversa.nao_contatar) return { acao: "nada", motivo: "cliente pediu pra não ser contatado" };
   if (conversa.ia_pausada) return { acao: "nada", motivo: "IA pausada nesta conversa" };
-  if (!dentroDoHorario(agora, cfg)) return { acao: "nada", motivo: "fora do horário" };
+  const noHorario = dentroDoHorario(agora, cfg);
+  if (!cfg.responder24h && !noHorario) return { acao: "nada", motivo: "fora do horário" };
 
   const mensagens = mensagensOrdenadas.filter((m) => !ehMensagemAutomatica(m));
   if (mensagens.length === 0) return { acao: "nada", motivo: "sem mensagens" };
@@ -138,14 +143,18 @@ export function decidirAcaoRegua(
     const temTexto = pendentes.some((m) => m.tipo === "texto" && (m.conteudo ?? "").trim().length > 0);
     if (!temTexto) return { acao: "nada", motivo: "só áudio/foto — fica pra equipe" };
 
-    const inicioContagem = Math.max(tUltimaEntrada, aberturaDoDia(agora, cfg.horaInicio).getTime());
+    const inicioContagem = cfg.responder24h
+      ? tUltimaEntrada
+      : Math.max(tUltimaEntrada, aberturaDoDia(agora, cfg.horaInicio).getTime());
     if (agoraMs - inicioContagem < cfg.esperaMinutos * 60_000) {
       return { acao: "nada", motivo: "ainda dentro dos 6 minutos da equipe" };
     }
     return { acao: "responder", chave, ultimaEntradaId: ultimaEntrada.id, pendentes };
   }
 
-  // 2) Cliente em silêncio depois da nossa última mensagem.
+  // 2) Cliente em silêncio depois da nossa última mensagem. Chamar cliente
+  // parado só de dia.
+  if (!noHorario) return { acao: "nada", motivo: "follow-up só no horário do dia" };
   const encerrou = depois.some((m) => m.ia_tipo === "encerrar");
   if (encerrou) return { acao: "nada", motivo: "já perguntou se quer encerrar" };
 

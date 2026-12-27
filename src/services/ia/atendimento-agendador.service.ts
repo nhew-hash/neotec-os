@@ -2,7 +2,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { enviarMensagemIA } from "@/services/whatsapp/whatsapp.service";
 import { aplicarSinaisScore } from "@/services/crm-pipeline/crm-score.service";
 import { gerarRespostaAtendimento, type RespostaIAAtendimento } from "./ia-atendimento.service";
-import { CONFIG_REGUA_PADRAO, decidirAcaoRegua, dentroDoHorario, ehMensagemAutomatica, type MensagemRegua } from "./atendimento-regua";
+import { CONFIG_REGUA_PADRAO, decidirAcaoRegua, ehMensagemAutomatica, type MensagemRegua } from "./atendimento-regua";
 import { carregarEstoqueResumido, carregarTaxasCartao, formatarEstoqueParaPrompt, montarTranscricao, type MensagemTranscricao } from "./atendimento-contexto.service";
 
 /**
@@ -57,7 +57,6 @@ export async function rodarAtendimentoIA(agora = new Date()): Promise<ResultadoR
 
   if (!config?.ativo || !config?.atendimento_automatico_ativo) return resultado;
   resultado.ativo = true;
-  if (!dentroDoHorario(agora)) return resultado;
 
   const numerosInternos = new Set([soDigitos(config.numero_vendedor_perguntas)].filter((n) => n.length >= 8));
 
