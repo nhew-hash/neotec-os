@@ -163,5 +163,7 @@ describe("resposta da IA", () => {
     const sistema = montarSistemaAtendimento(INFORMACOES_LOJA_PADRAO);
     expect(sistema).toContain(LINK_FORMULARIO_BOLETO);
     expect(sistema).toMatch(/restante .*na loja/);
+    // a espera é decidida pela régua; o texto pra IA não pode falar em "6 minutos" (ela deixou de responder por isso em 27/12)
+    expect(sistema).not.toMatch(/6 minutos/);
   });
 });
