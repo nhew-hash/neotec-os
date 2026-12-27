@@ -121,3 +121,53 @@ export function montarConfirmacaoDecisao(escolha: EscolhaEquipe, nomeCliente: st
     ? `Beleza, sigo com ${quem}.`
     : `Fechado, ${quem} fica com você. Fico fora dessa conversa pelas próximas 12 horas.`;
 }
+
+export interface PendenteParaLeitura {
+  final: string;
+  nome: string | null;
+  motivo: string | null;
+}
+
+/** Prompt pra entender uma resposta livre da equipe ("leva uns 20 min", "pode seguir com a Bia", "deixa que eu falo"). */
+export function montarPromptRespostaLivre(texto: string, pendentes: PendenteParaLeitura[]): string {
+  const lista = pendentes
+    .map((p) => `- final ${p.final}${p.nome ? ` (${p.nome})` : ""}: ${p.motivo?.trim() || "a IA passou o caso pra equipe"}`)
+    .join("\n");
+  return `Você é a IA de atendimento da Neotec. Você mandou avisos pro WhatsApp da equipe (Nhew, o dono, ou Julya) sobre estes atendimentos, que ainda esperam resposta:
+${lista}
+
+A pessoa da equipe respondeu: "${texto}"
+
+Entenda a resposta e devolva APENAS um JSON:
+{"final": "4 dígitos do atendimento a que ela se refere, ou null se não der pra saber", "acao": "ia_continua" | "equipe_assume" | "resposta_pro_cliente" | "nada", "mensagem_cliente": "texto pro cliente ou null"}
+
+- "ia_continua": ela autorizou a IA seguir o atendimento (ex: "pode continuar", "segue", "pode", "1").
+- "equipe_assume": ela vai atender pessoalmente (ex: "deixa comigo", "eu falo com ela", "2").
+- "resposta_pro_cliente": ela trouxe a informação que a IA pediu (ex: "leva uns 20 minutos", "tem sim, chega quinta"). Escreva "mensagem_cliente" como a Neotec responderia no WhatsApp: curta, gentil, em parágrafos curtos separados por \\n\\n, sem dizer que perguntou pra equipe, usando só o que ela disse (não invente preço, prazo ou condição). Termine com uma pergunta fácil se fizer sentido.
+- "nada": não é resposta a esses atendimentos (é outra conversa, uma dúvida, ou não dá pra entender).
+Se só houver um atendimento na lista e a resposta claramente fala dele, use o final dele.`;
+}
+
+export interface LeituraRespostaLivre {
+  final: string | null;
+  acao: "ia_continua" | "equipe_assume" | "resposta_pro_cliente" | "nada";
+  mensagemCliente: string | null;
+}
+
+export function interpretarRespostaLivre(textoIA: string): LeituraRespostaLivre {
+  try {
+    const p = JSON.parse(textoIA.trim().replace(/^```(?:json)?\s*/i, "").replace(/```$/, "")) as Record<string, unknown>;
+    const acoes = ["ia_continua", "equipe_assume", "resposta_pro_cliente", "nada"] as const;
+    const acao = acoes.includes(p.acao as (typeof acoes)[number]) ? (p.acao as LeituraRespostaLivre["acao"]) : "nada";
+    const final = typeof p.final === "string" && /^\d{4}$/.test(p.final) ? p.final : null;
+    const msg = typeof p.mensagem_cliente === "string" && p.mensagem_cliente.trim() ? p.mensagem_cliente.trim() : null;
+    if (acao === "resposta_pro_cliente" && !msg) return { final, acao: "nada", mensagemCliente: null };
+    return { final, acao, mensagemCliente: acao === "resposta_pro_cliente" ? msg : null };
+  } catch {
+    return { final: null, acao: "nada", mensagemCliente: null };
+  }
+}
+
+export function montarConfirmacaoRespostaCliente(nomeCliente: string | null, telefoneCliente: string, mensagem: string): string {
+  return `Mandei pra ${quemE(nomeCliente, telefoneCliente)}:\n\n"${mensagem}"\n\nSigo o atendimento daqui.`;
+}

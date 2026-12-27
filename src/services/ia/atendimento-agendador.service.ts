@@ -238,7 +238,7 @@ async function processarConversa(
         console.error("Falha ao avisar a equipe pelo WhatsApp", conversa.id, err);
         return false;
       });
-      if (ok) { ctl.pergunta_pendente_em = agora.toISOString(); mudouCtl = true; }
+      if (ok) { ctl.pergunta_pendente_em = agora.toISOString(); ctl.pergunta_motivo = resposta.motivoEquipe; mudouCtl = true; }
     }
     if (desfecho === "enviada" && resposta.visitaMarcada && ctl.visita_avisada !== resposta.visitaMarcada) {
       const texto = montarAvisoVisita({ nomeCliente: conversa.cliente?.nome ?? null, telefoneCliente: conversa.telefone, visita: resposta.visitaMarcada, resumo: resposta.resumo, conversaId: conversa.id });
@@ -276,7 +276,7 @@ async function avisarEquipePorWhatsapp(
 async function perguntarQuemContinua(supabase: Admin, conversa: ConversaLinha, marco: string, agora: Date, numerosAviso: NumerosAviso): Promise<void> {
   const texto = montarPerguntaQuemContinua({ nomeCliente: conversa.cliente?.nome ?? null, telefoneCliente: conversa.telefone, conversaId: conversa.id });
   // Marca antes de mandar: se o envio falhar, não fica perguntando todo minuto.
-  const ctl: ControleIA = { ...(conversa.ia_controle ?? {}), pergunta_equipe_apos: marco, pergunta_pendente_em: agora.toISOString() };
+  const ctl: ControleIA = { ...(conversa.ia_controle ?? {}), pergunta_equipe_apos: marco, pergunta_pendente_em: agora.toISOString(), pergunta_motivo: "alguém da loja respondeu; perguntei se a IA continua" };
   await supabase.from("whatsapp_conversas").update({ ia_controle: ctl }).eq("id", conversa.id);
   conversa.ia_controle = ctl;
   await mandarPraEquipe(supabase, destinatariosAviso(agora, numerosAviso), texto);
