@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { decidirAcaoRegua, ehMensagemAutomatica, type MensagemRegua } from "../atendimento-regua";
 import { agruparEstoque, valorParcelaCartao } from "../atendimento-contexto.service";
-import { interpretarResposta } from "../ia-atendimento.service";
+import { interpretarResposta, temLinkEstranho, LINK_FORMULARIO_BOLETO, montarSistemaAtendimento, INFORMACOES_LOJA_PADRAO } from "../ia-atendimento.service";
 
 const aberta = { status: "aberta", ia_pausada: false, nao_contatar: false, ia_controle: null };
 // Horário de Brasília = UTC-3
@@ -31,18 +31,22 @@ describe("régua do atendimento", () => {
     expect(decidirAcaoRegua(aberta, depois, new Date(brt(23, 11, 7))).acao).toBe("responder");
   });
 
-  it("depois das 20h não faz nada; mensagem da noite conta os 6 min a partir das 9h", () => {
-    const noite = [msg("entrada", brt(22, 21, 40))];
-    expect(decidirAcaoRegua(aberta, noite, new Date(brt(22, 21, 50))).acao).toBe("nada");
-    expect(decidirAcaoRegua(aberta, noite, new Date(brt(23, 9, 3))).acao).toBe("nada");
-    expect(decidirAcaoRegua(aberta, noite, new Date(brt(23, 9, 7))).acao).toBe("responder");
+  it("responde 24h: de noite também espera os 6 min e responde", () => {
+    const noite = [msg("entrada", brt(22, 23, 40))];
+    expect(decidirAcaoRegua(aberta, noite, new Date(brt(22, 23, 44))).acao).toBe("nada");
+    expect(decidirAcaoRegua(aberta, noite, new Date(brt(22, 23, 47))).acao).toBe("responder");
+    // sábado depois das 14h e domingo também
+    expect(decidirAcaoRegua(aberta, [msg("entrada", brt(26, 16, 0))], new Date(brt(26, 16, 7))).acao).toBe("responder");
+    expect(decidirAcaoRegua(aberta, [msg("entrada", brt(27, 3, 0))], new Date(brt(27, 3, 7))).acao).toBe("responder");
   });
 
-  it("sábado só até as 14h", () => {
-    // 26/12/2026 é sábado
-    const conversa = [msg("entrada", brt(26, 13, 0))];
-    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(26, 13, 7))).acao).toBe("responder");
-    expect(decidirAcaoRegua(aberta, [msg("entrada", brt(26, 14, 10))], new Date(brt(26, 14, 20))).acao).toBe("nada");
+  it("follow-up e encerrar só de dia (sábado até as 14h)", () => {
+    const conversa = [msg("entrada", brt(22, 18, 0), "quanto o 13?"), msg("saida", brt(22, 18, 3), "a partir de R$1.649")];
+    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(22, 21, 0))).acao).toBe("nada");
+    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(23, 9, 1))).acao).toBe("followup");
+    const sabado = [msg("entrada", brt(26, 11, 0), "tem o 15?"), msg("saida", brt(26, 11, 7), "tem sim")];
+    expect(decidirAcaoRegua(aberta, sabado, new Date(brt(26, 13, 30))).acao).toBe("followup");
+    expect(decidirAcaoRegua(aberta, sabado, new Date(brt(26, 15, 0))).acao).toBe("nada");
   });
 
   it("só áudio fica pra equipe", () => {
@@ -117,5 +121,23 @@ describe("resposta da IA", () => {
 
   it("JSON quebrado não vira mensagem pro cliente", () => {
     expect(interpretarResposta("Olá! tudo bem").decisao).toBe("nao_enviar");
+  });
+  it("link: só o formulário e o site da Neotec passam", () => {
+    expect(temLinkEstranho(`Preenche aqui: ${LINK_FORMULARIO_BOLETO}`)).toBe(false);
+    expect(temLinkEstranho("Nosso site é neotecbrasil.com")).toBe(false);
+    expect(temLinkEstranho("Paga aqui: https://pix-neotec.com/x")).toBe(true);
+    expect(temLinkEstranho("bit.ly/abc")).toBe(true);
+    expect(temLinkEstranho("Fica a partir de R$1.649 à vista. Vem ver amanhã?")).toBe(false);
+    const r = interpretarResposta(JSON.stringify({ decisao: "enviar", mensagem: "Acessa https://golpe.com" }));
+    expect(r.decisao).toBe("nao_enviar");
+    expect(r.chamarEquipe).toBe(true);
+    const ok = interpretarResposta(JSON.stringify({ decisao: "enviar", mensagem: `Preenche: ${LINK_FORMULARIO_BOLETO}` }));
+    expect(ok.decisao).toBe("enviar");
+  });
+
+  it("instruções mandam o formulário do boleto e dizem que o resto é na loja", () => {
+    const sistema = montarSistemaAtendimento(INFORMACOES_LOJA_PADRAO);
+    expect(sistema).toContain(LINK_FORMULARIO_BOLETO);
+    expect(sistema).toMatch(/restante .*na loja/);
   });
 });

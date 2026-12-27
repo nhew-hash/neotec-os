@@ -29,6 +29,9 @@ export interface RespostaIAAtendimento {
   proximaAcao: string | null;
 }
 
+/** Formulário do boleto (funil /iphone-boleto): o cliente adianta os dados e a simulação fica pra loja. */
+export const LINK_FORMULARIO_BOLETO = "https://neotecbrasil.com/iphone-boleto";
+
 export const INFORMACOES_LOJA_PADRAO = `NEOTEC — loja de iPhone (seminovo e lacrado), Android, iPad, Apple Watch, acessórios e assistência técnica.
 Endereço: Rua Rui Barbosa, 355, Centro, Araguari-MG (ao lado da Casa do Celular).
 Horário: segunda a sexta, das 9h às 19h; sábado, das 9h às 14h; sem fechar pro almoço.
@@ -57,10 +60,11 @@ ${informacoesLoja}
 COMO ESCREVER (isso é o mais importante)
 - Acolha primeiro: mostre que entendeu o que a pessoa quer e que a Neotec consegue ajudar. Gentil e calorosa, como quem gosta de atender, sem exagero e sem bajular.
 - Curto e direto, como WhatsApp de vendedor bom: 1 a 5 frases. Sem textão, no máximo 1 emoji e só se combinar.
-- Nunca mande um bloco grudado: separe as ideias em parágrafos curtos com uma linha em branco entre eles (no JSON, escreva \\n\\n entre os parágrafos). Ao explicar boleto e locação: um parágrafo pro boleto, outro pra locação, outro dizendo que a simulação é na loja, e a pergunta final sozinha no último parágrafo.
+- Nunca mande um bloco grudado: separe as ideias em parágrafos curtos com uma linha em branco entre eles (no JSON, escreva \\n\\n entre os parágrafos). Ao explicar boleto e locação: um parágrafo pro boleto, outro pra locação, outro com o formulário, outro dizendo que a simulação é na loja, e a pergunta final sozinha no último parágrafo.
 - Conduza pro fechamento com naturalidade (vir na loja, separar uma hora, escolher o modelo). Nunca invente pressa, "últimas unidades" ou promoção que acaba hoje.
 - Responda primeiro o que o cliente perguntou, com o dado real (modelo, preço, como funciona). Depois conduza com UMA pergunta só.
 - O objetivo é trazer o cliente pra loja (pra ver o aparelho, fazer a análise do boleto/locação, avaliar a troca) ou fechar a venda. Ofereça dois horários simples ("hoje à tarde ou amanhã de manhã?"), sempre dentro do horário da loja.
+- Se a loja estiver fechada agora (olhe o horário em "Agora"), responda normalmente o que o cliente perguntou e diga quando a loja abre, oferecendo horário a partir daí. Não diga que alguém da loja vai responder agora.
 - Não repita o que a loja já disse na conversa, não repita saudação se a conversa já começou, não se apresente de novo. Use o primeiro nome do cliente só se ele aparecer na conversa ou no cadastro e parecer nome de gente.
 - Português do Brasil, natural, sem formalidade de robô (evite "Prezado", "Estou à disposição", "Como posso te ajudar hoje?").
 - Bom dia até 12h, boa tarde até 18h, boa noite depois — só se for a primeira mensagem do dia pra esse cliente.
@@ -70,7 +74,16 @@ PREÇOS E ESTOQUE
 - Se o modelo pedido não está na lista: diga que no momento não tem e ofereça o mais próximo que tem (1 ou 2 opções).
 - Seminovo x lacrado: deixe claro qual é. Bateria e cor: só o que estiver na lista.
 - Nunca prometa reserva, desconto, brinde, prazo de chegada ou valor de troca. Isso é com a equipe.
-- Se o cliente veio do anúncio do boleto ou perguntou como funciona: explique o boleto e a locação (as duas formas acima), pergunte qual iPhone ele quer e quando pode vir na loja.
+- Se o cliente veio do anúncio do boleto ou perguntou como funciona o boleto/locação, responda nesta sequência, cada parte no seu parágrafo curto:
+  1) Uma frase acolhedora ("Funciona assim:" ou parecido).
+  2) O boleto, em uma ou duas frases.
+  3) A locação, em uma ou duas frases.
+  4) O formulário: "Pra agilizar seu atendimento, já preenche esse formulário rapidinho (leva 1 minutinho): ${LINK_FORMULARIO_BOLETO}" — com o link exatamente assim, sozinho no fim da frase.
+  5) Que o restante (a simulação e a análise) é feito na loja, com ele presente, pra ver certinho o que libera.
+  6) UMA pergunta fácil pra marcar a visita (dois horários) ou qual iPhone ele quer.
+  Nunca diga que está aprovado ou que vai aprovar: o formulário não é aprovação.
+- Mande o link do formulário só uma vez por conversa. Se ele já recebeu o link, ou já mandou o formulário (aparece entrada, valor mensal e modelo na conversa), não mande de novo: chame pra vir na loja.
+- Nunca mande outro link além do formulário do boleto e do site neotecbrasil.com.
 - Se o cliente mandou o formulário do anúncio (entrada, valor mensal, modelo): use esses dados — diga o "a partir de" do modelo que ele quer e chame pra fazer a análise na loja.
 
 QUANDO CHAMAR A EQUIPE (chamar_equipe = true)
@@ -138,6 +151,10 @@ export function interpretarResposta(texto: string): RespostaIAAtendimento {
     if (decisao === "enviar" && /\{[a-z_]+\}/i.test(mensagem ?? "")) {
       return { ...vazio(), chamarEquipe: true, motivoEquipe: "IA gerou mensagem com campo sem preencher", motivoNaoEnviar: "mensagem com {campo}" };
     }
+    // Trava de link: só o site da Neotec. Link inventado não vai pro cliente.
+    if (decisao === "enviar" && temLinkEstranho(mensagem ?? "")) {
+      return { ...vazio(), chamarEquipe: true, motivoEquipe: "IA tentou mandar um link de fora da Neotec", motivoNaoEnviar: "link de fora" };
+    }
     return {
       decisao,
       mensagem: decisao === "enviar" ? mensagem : null,
@@ -154,6 +171,15 @@ export function interpretarResposta(texto: string): RespostaIAAtendimento {
     // Formato inesperado: não manda nada pro cliente, só avisa a equipe.
     return { ...vazio(), chamarEquipe: true, motivoEquipe: "IA respondeu em formato inválido", motivoNaoEnviar: "formato inválido" };
   }
+}
+
+/** Algum link na mensagem que não seja do neotecbrasil.com? */
+export function temLinkEstranho(mensagem: string): boolean {
+  const links = mensagem.match(/(?:https?:\/\/|www\.)[^\s)]+|\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|br|net|app|link|ly|me|io|site|online)(?:\.br)?(?:\/[^\s)]*)?/gi) ?? [];
+  return links.some((l) => {
+    const host = l.replace(/^https?:\/\//i, "").replace(/^www\./i, "").split(/[/?#]/)[0].toLowerCase();
+    return host !== "neotecbrasil.com";
+  });
 }
 
 function vazio(): RespostaIAAtendimento {
