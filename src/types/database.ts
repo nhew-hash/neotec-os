@@ -650,6 +650,7 @@ export interface ConfiguracaoIA {
   ativo: boolean;
   atendimento_automatico_ativo: boolean;
   numero_vendedor_perguntas: string | null;
+  numero_aviso_equipe_horario?: string | null;
   temperatura: number;
   limite_tokens: number;
   prompt_sistema: string | null;
