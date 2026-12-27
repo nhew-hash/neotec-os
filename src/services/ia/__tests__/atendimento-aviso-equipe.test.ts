@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { destinatariosAviso, lojaAberta, montarTextoAviso } from "../atendimento-aviso-equipe";
+import { destinatariosAviso, interpretarDecisaoEquipe, lojaAberta, montarAvisoVisita, montarConfirmacaoDecisao, montarPerguntaQuemContinua, montarTextoAviso } from "../atendimento-aviso-equipe";
 
 const brt = (dia: number, hora: number, min = 0) => new Date(Date.UTC(2026, 11, dia, hora + 3, min));
 const numeros = { dono: "34933001898", equipeHorario: "(34) 98891-5600" };
@@ -26,11 +26,36 @@ describe("aviso pra equipe quando a IA passa o caso", () => {
 
   it("texto do aviso: cliente, motivo, o que a IA disse e o link da conversa", () => {
     const t = montarTextoAviso({ nomeCliente: "Bia", telefoneCliente: "5534999998888", motivo: "Quer valor de troca do 11", mensagemDaIA: "Vou ver com a equipe e já te retorno.", conversaId: "abc" });
-    expect(t).toContain("Bia — (34) 99999-8888");
+    expect(t).toContain("A IA precisa de você: Bia (final 8888)");
+    expect(t).toContain("*1 8888* pra IA continuar o atendimento");
+    expect(t).toContain("*2 8888* pra você assumir");
     expect(t).toContain("Motivo: Quer valor de troca do 11");
     expect(t).toContain('A IA já respondeu: "Vou ver com a equipe e já te retorno."');
     expect(t).toContain("https://neotecbrasil.com/comunicacao/abc");
     const semResposta = montarTextoAviso({ nomeCliente: null, telefoneCliente: "5534999998888", motivo: null, mensagemDaIA: null, conversaId: "x" });
     expect(semResposta).toContain("ficou pra vocês");
+  });
+  it("pergunta quem continua, aviso de visita e confirmação", () => {
+    const p = montarPerguntaQuemContinua({ nomeCliente: "Bia", telefoneCliente: "556296786917", conversaId: "c1" });
+    expect(p).toContain("Alguém da loja respondeu Bia (final 6917).");
+    expect(p).toContain("*2 6917* pra você continuar");
+    expect(montarAvisoVisita({ nomeCliente: "Bia", telefoneCliente: "556296786917", visita: "segunda às 10h", resumo: "Quer o iPhone 13 no boleto.", conversaId: "c1" }))
+      .toContain("📅 Bia (final 6917) marcou visita: segunda às 10h.");
+    expect(montarConfirmacaoDecisao("ia", "Bia", "556296786917")).toBe("Beleza, sigo com Bia (final 6917).");
+  });
+
+  it("entende a resposta da Julya/Nhew", () => {
+    expect(interpretarDecisaoEquipe("1 6917")).toEqual({ escolha: "ia", final: "6917" });
+    expect(interpretarDecisaoEquipe("*2* 6917")).toEqual({ escolha: "equipe", final: "6917" });
+    expect(interpretarDecisaoEquipe("2-6917")).toEqual({ escolha: "equipe", final: "6917" });
+    expect(interpretarDecisaoEquipe("1")).toEqual({ escolha: "ia", final: null });
+    expect(interpretarDecisaoEquipe("pode continuar")).toEqual({ escolha: "ia", final: null });
+    expect(interpretarDecisaoEquipe("eu continuo 6917")).toEqual({ escolha: "equipe", final: "6917" });
+    expect(interpretarDecisaoEquipe("deixa comigo")).toEqual({ escolha: "equipe", final: null });
+    expect(interpretarDecisaoEquipe("12 de janeiro chega o aparelho")).toBeNull();
+    expect(interpretarDecisaoEquipe("o cliente quer 1 iphone 13 pro max azul")).toBeNull();
+    expect(interpretarDecisaoEquipe("")).toBeNull();
+    expect(interpretarDecisaoEquipe("eu vou almoçar")).toBeNull();
+    expect(interpretarDecisaoEquipe("pode ser amanhã?")).toBeNull();
   });
 });

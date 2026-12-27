@@ -1,10 +1,13 @@
 /**
  * Régua do atendimento automático do WhatsApp (regras do dono, 21/12):
  *
- * - A IA só entra quando o cliente está esperando há mais de 6 minutos
- *   sem resposta de ninguém. Se a Julya (ou qualquer pessoa da equipe)
- *   responder, a IA não entra; se a equipe parar de responder e o cliente
- *   mandar mensagem de novo, a IA volta depois dos mesmos 6 minutos.
+ * - A IA responde na hora (1 minuto, pra juntar mensagens em sequência) —
+ *   regra do dono, 26/12: "não quero esperar a Júlia responder".
+ * - Se a Julya (ou alguém da equipe) responder numa conversa que a IA
+ *   estava atendendo, a IA pergunta no WhatsApp da equipe se continua ou se
+ *   a equipe continua. "Equipe continua" tira a IA da conversa por 12h.
+ *   Enquanto ninguém responde a pergunta, vale a regra antiga: a IA só volta
+ *   se o cliente ficar 6 minutos sem resposta.
  * - Responde 24h por dia, todo dia (regra do dono, 26/12: "deixa a IA
  *   ligada 24h"): de noite também espera os 6 minutos e responde.
  * - Follow-up e a pergunta de encerrar só saem de dia (9h às 20h, sábado
@@ -34,11 +37,27 @@ export interface ConversaRegua {
   ia_pausada: boolean;
   nao_contatar?: boolean | null;
   /** Etapas que a IA já avaliou e decidiu não enviar (ex: cliente disse que volta depois do Natal). */
-  ia_controle?: { pulados?: string[] } | null;
+  ia_controle?: ControleIA | null;
+}
+
+export interface ControleIA {
+  pulados?: string[];
+  /** Equipe disse que continua o atendimento: IA fora da conversa até aqui. */
+  equipe_ate?: string | null;
+  /** Equipe disse que a IA continua: mensagens da equipe antes disso não seguram mais a IA. */
+  ia_continua_desde?: string | null;
+  /** Id da última mensagem da IA quando a pergunta "quem continua" foi feita (pergunta uma vez por vez que a equipe entra). */
+  pergunta_equipe_apos?: string | null;
+  /** Quando a IA perguntou pra equipe "quem continua" (ou passou o caso) e ainda espera a resposta 1/2. */
+  pergunta_pendente_em?: string | null;
+  /** Já avisou a equipe que o cliente marcou visita (texto do agendamento avisado). */
+  visita_avisada?: string | null;
 }
 
 export interface ConfigRegua {
   esperaMinutos: number;
+  /** Espera quando a equipe está respondendo a conversa e ainda não disse se a IA continua. */
+  esperaComEquipeMinutos: number;
   horaInicio: number;
   horaFim: number;
   /** Sábado a loja fecha mais cedo (regra do dono, 26/12: "sábado até 14"). */
@@ -51,7 +70,8 @@ export interface ConfigRegua {
 }
 
 export const CONFIG_REGUA_PADRAO: ConfigRegua = {
-  esperaMinutos: 6,
+  esperaMinutos: 1,
+  esperaComEquipeMinutos: 6,
   horaInicio: 9,
   horaFim: 20,
   horaFimSabado: 14,
@@ -112,6 +132,9 @@ export function decidirAcaoRegua(
   const noHorario = dentroDoHorario(agora, cfg);
   if (!cfg.responder24h && !noHorario) return { acao: "nada", motivo: "fora do horário" };
 
+  const equipeAte = conversa.ia_controle?.equipe_ate ? new Date(conversa.ia_controle.equipe_ate).getTime() : 0;
+  if (equipeAte > agora.getTime()) return { acao: "nada", motivo: "a equipe disse que continua este atendimento" };
+
   const mensagens = mensagensOrdenadas.filter((m) => !ehMensagemAutomatica(m));
   if (mensagens.length === 0) return { acao: "nada", motivo: "sem mensagens" };
 
@@ -143,11 +166,12 @@ export function decidirAcaoRegua(
     const temTexto = pendentes.some((m) => m.tipo === "texto" && (m.conteudo ?? "").trim().length > 0);
     if (!temTexto) return { acao: "nada", motivo: "só áudio/foto — fica pra equipe" };
 
+    const espera = equipeAtiva(conversa, mensagens, agora) ? cfg.esperaComEquipeMinutos : cfg.esperaMinutos;
     const inicioContagem = cfg.responder24h
       ? tUltimaEntrada
       : Math.max(tUltimaEntrada, aberturaDoDia(agora, cfg.horaInicio).getTime());
-    if (agoraMs - inicioContagem < cfg.esperaMinutos * 60_000) {
-      return { acao: "nada", motivo: "ainda dentro dos 6 minutos da equipe" };
+    if (agoraMs - inicioContagem < espera * 60_000) {
+      return { acao: "nada", motivo: `esperando ${espera} min antes de responder` };
     }
     return { acao: "responder", chave, ultimaEntradaId: ultimaEntrada.id, pendentes };
   }
@@ -187,4 +211,48 @@ export function decidirAcaoRegua(
   if (pulados.has(chave)) return { acao: "nada", motivo: "pergunta de encerrar pulada pela IA" };
   if (agoraMs - tUltimaSaida < cfg.encerrarHoras * 3600_000) return { acao: "nada", motivo: "aguardando 1 dia pra perguntar se encerra" };
   return { acao: "encerrar", chave, ultimaEntradaId: ultimaEntrada.id, pendentes: [] };
+}
+
+const DOZE_HORAS = 12 * 3600_000;
+
+function ehDaEquipe(m: MensagemRegua): boolean {
+  return m.direcao === "saida" && !m.enviado_por_ia && !ehMensagemAutomatica(m);
+}
+
+/**
+ * A equipe mandou mensagem nesta conversa nas últimas 12h e ainda não disse
+ * que a IA pode continuar? Então a IA espera os 6 minutos da regra antiga.
+ */
+export function equipeAtiva(conversa: ConversaRegua, mensagens: MensagemRegua[], agora: Date): boolean {
+  const desde = Math.max(
+    agora.getTime() - DOZE_HORAS,
+    conversa.ia_controle?.ia_continua_desde ? new Date(conversa.ia_controle.ia_continua_desde).getTime() : 0
+  );
+  return mensagens.some((m) => ehDaEquipe(m) && new Date(m.criado_em).getTime() > desde);
+}
+
+/**
+ * A Julya (ou alguém da equipe) respondeu numa conversa que a IA estava
+ * atendendo? Devolve o id da última mensagem da IA, que marca essa "entrada"
+ * da equipe (pra perguntar uma vez só). Null se não precisa perguntar.
+ */
+export function precisaPerguntarQuemContinua(conversa: ConversaRegua, mensagensOrdenadas: MensagemRegua[], agora: Date): string | null {
+  if (conversa.status !== "aberta" || conversa.nao_contatar || conversa.ia_pausada) return null;
+  const ctl = conversa.ia_controle ?? {};
+  if (ctl.equipe_ate && new Date(ctl.equipe_ate).getTime() > agora.getTime()) return null;
+  let idxIA = -1;
+  for (let i = mensagensOrdenadas.length - 1; i >= 0; i--) {
+    if (mensagensOrdenadas[i].direcao === "saida" && mensagensOrdenadas[i].enviado_por_ia) { idxIA = i; break; }
+  }
+  if (idxIA === -1) return null; // a IA não estava atendendo: a equipe já cuida desde o começo
+  // A IA acabou de passar o caso (o aviso já veio com o 1/2): não pergunta de novo.
+  if (ctl.pergunta_pendente_em && agora.getTime() - new Date(ctl.pergunta_pendente_em).getTime() < 2 * 3600_000) return null;
+  const ultimaIA = mensagensOrdenadas[idxIA];
+  if (ctl.pergunta_equipe_apos === ultimaIA.id) return null;
+  const continuaDesde = ctl.ia_continua_desde ? new Date(ctl.ia_continua_desde).getTime() : 0;
+  const equipeDepois = mensagensOrdenadas.slice(idxIA + 1).filter(ehDaEquipe).filter((m) => {
+    const t = new Date(m.criado_em).getTime();
+    return t > continuaDesde && agora.getTime() - t < 2 * 3600_000;
+  });
+  return equipeDepois.length > 0 ? ultimaIA.id : null;
 }

@@ -545,6 +545,12 @@ export async function receberMensagemNormalizada(msg: MensagemRecebidaNormalizad
   // Antes de qualquer outra coisa: essa mensagem é o vendedor
   // respondendo uma pergunta que a IA fez? Se for, não é um lead novo,
   // não roda automação nenhuma — vai direto pro fluxo de resposta.
+  // Julya/Nhew respondendo "1 6917" / "2 6917" (quem continua o atendimento)?
+  if (msg.tipo === "texto") {
+    const { tentarDecisaoEquipe } = await import("@/services/ia/atendimento-decisao-equipe.service");
+    if (await tentarDecisaoEquipe(msg.telefone, msg.conteudo)) return;
+  }
+
   const { data: configIA } = await supabase.from("configuracoes_ia").select("numero_vendedor_perguntas").maybeSingle();
   if (configIA?.numero_vendedor_perguntas) {
     const telefoneLocalRecebido = paraFormatoLocalBR(msg.telefone);

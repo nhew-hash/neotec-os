@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decidirAcaoRegua, ehMensagemAutomatica, type MensagemRegua } from "../atendimento-regua";
+import { decidirAcaoRegua, ehMensagemAutomatica, precisaPerguntarQuemContinua, type MensagemRegua } from "../atendimento-regua";
 import { agruparEstoque, valorParcelaCartao } from "../atendimento-contexto.service";
 import { interpretarResposta, temLinkEstranho, LINK_FORMULARIO_BOLETO, montarSistemaAtendimento, INFORMACOES_LOJA_PADRAO } from "../ia-atendimento.service";
 
@@ -19,9 +19,9 @@ describe("régua do atendimento", () => {
     expect(d.acao).toBe("responder");
   });
 
-  it("com 5 min ainda é a vez da equipe", () => {
-    const d = decidirAcaoRegua(aberta, [msg("entrada", brt(23, 13, 30))], new Date(brt(23, 13, 35)));
-    expect(d.acao).toBe("nada");
+  it("responde na hora: espera só 1 min pra juntar mensagens em sequência", () => {
+    expect(decidirAcaoRegua(aberta, [msg("entrada", brt(23, 13, 30))], new Date(brt(23, 13, 30, ))).acao).toBe("nada");
+    expect(decidirAcaoRegua(aberta, [msg("entrada", brt(23, 13, 30))], new Date(brt(23, 13, 31))).acao).toBe("responder");
   });
 
   it("Julya respondeu → IA não entra; cliente escreve de novo e Julya some 6 min → IA volta", () => {
@@ -31,13 +31,37 @@ describe("régua do atendimento", () => {
     expect(decidirAcaoRegua(aberta, depois, new Date(brt(23, 11, 7))).acao).toBe("responder");
   });
 
-  it("responde 24h: de noite também espera os 6 min e responde", () => {
-    const noite = [msg("entrada", brt(22, 23, 40))];
-    expect(decidirAcaoRegua(aberta, noite, new Date(brt(22, 23, 44))).acao).toBe("nada");
-    expect(decidirAcaoRegua(aberta, noite, new Date(brt(22, 23, 47))).acao).toBe("responder");
-    // sábado depois das 14h e domingo também
-    expect(decidirAcaoRegua(aberta, [msg("entrada", brt(26, 16, 0))], new Date(brt(26, 16, 7))).acao).toBe("responder");
-    expect(decidirAcaoRegua(aberta, [msg("entrada", brt(27, 3, 0))], new Date(brt(27, 3, 7))).acao).toBe("responder");
+  it("responde 24h: de noite, sábado à tarde e domingo também", () => {
+    expect(decidirAcaoRegua(aberta, [msg("entrada", brt(22, 23, 40))], new Date(brt(22, 23, 41))).acao).toBe("responder");
+    expect(decidirAcaoRegua(aberta, [msg("entrada", brt(26, 16, 0))], new Date(brt(26, 16, 1))).acao).toBe("responder");
+    expect(decidirAcaoRegua(aberta, [msg("entrada", brt(27, 3, 0))], new Date(brt(27, 3, 1))).acao).toBe("responder");
+  });
+
+  it("equipe respondeu e não disse se a IA continua: volta à espera de 6 min", () => {
+    const conversa = [
+      msg("entrada", brt(23, 10, 0)), msg("saida", brt(23, 10, 1), "oi! tem sim", { enviado_por_ia: true, ia_tipo: "responder" }),
+      msg("saida", brt(23, 10, 5), "Oii, aqui é a Julya"), msg("entrada", brt(23, 10, 10), "e no boleto?"),
+    ];
+    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(23, 10, 12))).acao).toBe("nada");
+    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(23, 10, 17))).acao).toBe("responder");
+    // Julya respondeu "1": a IA continua na hora
+    const liberada = { ...aberta, ia_controle: { ia_continua_desde: brt(23, 10, 8) } };
+    expect(decidirAcaoRegua(liberada, conversa, new Date(brt(23, 10, 11))).acao).toBe("responder");
+    // Julya respondeu "2": IA fora por 12h
+    const equipe = { ...aberta, ia_controle: { equipe_ate: brt(23, 22, 8) } };
+    expect(decidirAcaoRegua(equipe, conversa, new Date(brt(23, 12, 0))).acao).toBe("nada");
+    expect(decidirAcaoRegua(equipe, conversa, new Date(brt(23, 22, 10))).acao).toBe("responder");
+  });
+
+  it("pergunta quem continua uma vez, só se a IA estava atendendo", () => {
+    const ia = msg("saida", brt(23, 10, 1), "oi! tem sim", { enviado_por_ia: true });
+    const conversa = [msg("entrada", brt(23, 10, 0)), ia, msg("saida", brt(23, 10, 5), "Oii, aqui é a Julya")];
+    expect(precisaPerguntarQuemContinua(aberta, conversa, new Date(brt(23, 10, 6)))).toBe(ia.id);
+    expect(precisaPerguntarQuemContinua({ ...aberta, ia_controle: { pergunta_equipe_apos: ia.id } }, conversa, new Date(brt(23, 10, 7)))).toBeNull();
+    // Julya atendeu desde o começo: nada a perguntar
+    expect(precisaPerguntarQuemContinua(aberta, [msg("entrada", brt(23, 10, 0)), msg("saida", brt(23, 10, 1), "Oi, Julya aqui")], new Date(brt(23, 10, 2)))).toBeNull();
+    // a saudação automática não conta como equipe
+    expect(precisaPerguntarQuemContinua(aberta, [msg("entrada", brt(23, 10, 0)), ia, saudacao(brt(23, 10, 2))], new Date(brt(23, 10, 3)))).toBeNull();
   });
 
   it("follow-up e encerrar só de dia (sábado até as 14h)", () => {

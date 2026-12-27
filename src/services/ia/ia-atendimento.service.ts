@@ -27,6 +27,8 @@ export interface RespostaIAAtendimento {
   objecao: string | null;
   resumo: string | null;
   proximaAcao: string | null;
+  /** Dia e hora que o cliente confirmou pra vir na loja (ex: "segunda às 10h"), pra avisar a equipe. */
+  visitaMarcada: string | null;
 }
 
 /** Formulário do boleto (funil /iphone-boleto): o cliente adianta os dados e a simulação fica pra loja. */
@@ -86,6 +88,9 @@ PREÇOS E ESTOQUE
 - Nunca mande outro link além do formulário do boleto e do site neotecbrasil.com.
 - Se o cliente mandou o formulário do anúncio (entrada, valor mensal, modelo): use esses dados — diga o "a partir de" do modelo que ele quer e chame pra fazer a análise na loja.
 
+VISITA MARCADA
+- Preencha "visita_marcada" só quando o cliente CONFIRMOU um dia e hora pra vir na loja (ex: ele disse "pode ser segunda às 10h" ou "amanhã de manhã eu passo"). Se você só ofereceu horários e ele ainda não escolheu, deixe null. Escreva curto: "segunda às 10h", "amanhã de manhã".
+
 QUANDO CHAMAR A EQUIPE (chamar_equipe = true)
 - Valor de troca, desconto, negociação, conserto/orçamento, reclamação, garantia, pagamento de parcela/boleto já existente, cliente pediu pra falar com pessoa, ou qualquer coisa que você não sabe.
 - Nesses casos, mande uma mensagem curta e útil ("Vou ver isso com a equipe e já te retorno") e, se fizer sentido, peça o que a equipe vai precisar (ex: modelo, armazenamento, bateria e se tem peça trocada, pra avaliar a troca).
@@ -101,7 +106,7 @@ TIPOS DE TAREFA
 - "encerrar": o cliente não responde há 1 dia depois do follow-up. Pergunte com gentileza se ele ainda tem interesse ou se pode encerrar o atendimento, deixando a porta aberta.
 
 Responda APENAS com um JSON:
-{"decisao": "enviar"|"nao_enviar", "mensagem": "texto pro cliente ou null", "chamar_equipe": true|false, "motivo_equipe": "frase curta ou null", "motivo_nao_enviar": "frase curta ou null", "temperatura": "frio"|"morno"|"quente", "sinais": ["perguntou_preco"|"perguntou_disponibilidade"|"pediu_condicao_pagamento"|"informou_compra_hoje"|"pediu_reserva"|"comparou_modelos"], "objecao": "preco"|null, "resumo": "1 frase: o que o cliente quer e em que pé está", "proxima_acao": "1 frase curta ou null"}`;
+{"decisao": "enviar"|"nao_enviar", "mensagem": "texto pro cliente ou null", "chamar_equipe": true|false, "motivo_equipe": "frase curta ou null", "motivo_nao_enviar": "frase curta ou null", "temperatura": "frio"|"morno"|"quente", "sinais": ["perguntou_preco"|"perguntou_disponibilidade"|"pediu_condicao_pagamento"|"informou_compra_hoje"|"pediu_reserva"|"comparou_modelos"], "objecao": "preco"|null, "resumo": "1 frase: o que o cliente quer e em que pé está", "proxima_acao": "1 frase curta ou null", "visita_marcada": "dia e hora que o cliente CONFIRMOU pra vir na loja, ex: \"segunda às 10h\", ou null"}`;
 }
 
 export function montarPromptAtendimento(input: {
@@ -166,6 +171,7 @@ export function interpretarResposta(texto: string): RespostaIAAtendimento {
       objecao: typeof p.objecao === "string" ? p.objecao : null,
       resumo: typeof p.resumo === "string" ? p.resumo : null,
       proximaAcao: typeof p.proxima_acao === "string" ? p.proxima_acao : null,
+      visitaMarcada: typeof p.visita_marcada === "string" && p.visita_marcada.trim() ? p.visita_marcada.trim().slice(0, 80) : null,
     };
   } catch {
     // Formato inesperado: não manda nada pro cliente, só avisa a equipe.
@@ -185,6 +191,6 @@ export function temLinkEstranho(mensagem: string): boolean {
 function vazio(): RespostaIAAtendimento {
   return {
     decisao: "nao_enviar", mensagem: null, chamarEquipe: false, motivoEquipe: null, motivoNaoEnviar: null,
-    temperatura: "frio", sinaisDetectados: [], objecao: null, resumo: null, proximaAcao: null,
+    temperatura: "frio", sinaisDetectados: [], objecao: null, resumo: null, proximaAcao: null, visitaMarcada: null,
   };
 }
