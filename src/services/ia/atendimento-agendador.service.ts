@@ -1,8 +1,10 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { paraFormatoInternacionalBR } from "@/utils/telefone";
 import { enviarMensagemIA } from "@/services/whatsapp/whatsapp.service";
 import { aplicarSinaisScore } from "@/services/crm-pipeline/crm-score.service";
 import { gerarRespostaAtendimento, type RespostaIAAtendimento } from "./ia-atendimento.service";
 import { CONFIG_REGUA_PADRAO, decidirAcaoRegua, ehMensagemAutomatica, type MensagemRegua } from "./atendimento-regua";
+import { destinatariosAviso, montarTextoAviso, type NumerosAviso } from "./atendimento-aviso-equipe";
 import { carregarEstoqueResumido, carregarTaxasCartao, formatarEstoqueParaPrompt, montarTranscricao, type MensagemTranscricao } from "./atendimento-contexto.service";
 
 /**
@@ -58,7 +60,12 @@ export async function rodarAtendimentoIA(agora = new Date()): Promise<ResultadoR
   if (!config?.ativo || !config?.atendimento_automatico_ativo) return resultado;
   resultado.ativo = true;
 
-  const numerosInternos = new Set([soDigitos(config.numero_vendedor_perguntas)].filter((n) => n.length >= 8));
+  const numerosAviso: NumerosAviso = {
+    dono: config.numero_vendedor_perguntas,
+    equipeHorario: (config as { numero_aviso_equipe_horario?: string | null }).numero_aviso_equipe_horario,
+  };
+  // Números da equipe nunca são tratados como cliente (senão a IA responderia a Julya).
+  const numerosInternos = new Set([soDigitos(numerosAviso.dono), soDigitos(numerosAviso.equipeHorario)].filter((n) => n.length >= 8));
 
   const limite = new Date(agora.getTime() - (CONFIG_REGUA_PADRAO.janelaDias + 1) * 24 * 3600_000).toISOString();
   const { data: conversas } = await supabase
@@ -114,7 +121,7 @@ export async function rodarAtendimentoIA(agora = new Date()): Promise<ResultadoR
       estoqueTexto = formatarEstoqueParaPrompt(estoque, taxas);
     }
     try {
-      const r = await processarConversa(supabase, item.conversa, item.decisao.acao, item.decisao.chave, item.ultimaMensagemId, estoqueTexto, modoTeste, agora, null);
+      const r = await processarConversa(supabase, item.conversa, item.decisao.acao, item.decisao.chave, item.ultimaMensagemId, estoqueTexto, modoTeste, agora, null, numerosAviso);
       resultado.acoes.push({ conversaId: item.conversa.id, tipo: item.decisao.acao, resultado: r });
     } catch (err) {
       console.error("Falha no atendimento IA da conversa", item.conversa.id, err);
@@ -135,7 +142,8 @@ async function processarConversa(
   estoqueTexto: string,
   modoTeste: boolean,
   agora: Date,
-  informacoesLoja: string | null
+  informacoesLoja: string | null,
+  numerosAviso: NumerosAviso
 ): Promise<string> {
   // Trava: duas rodadas seguidas (ou duas abas) não pegam a mesma conversa.
   const travaAte = new Date(agora.getTime() + TRAVA_MINUTOS * 60_000).toISOString();
@@ -208,8 +216,52 @@ async function processarConversa(
     .update({ ia_processando_ate: null, ia_controle: { ...(conversa.ia_controle ?? {}), pulados: Array.from(pulados).slice(-50) } })
     .eq("id", conversa.id);
 
-  if (!modoTeste) await atualizarCrm(supabase, conversa, resposta);
+  if (!modoTeste) {
+    await atualizarCrm(supabase, conversa, resposta);
+    if (resposta.chamarEquipe) {
+      await avisarEquipePorWhatsapp(supabase, conversa, resposta, desfecho === "enviada", agora, numerosAviso).catch((err) =>
+        console.error("Falha ao avisar a equipe pelo WhatsApp", conversa.id, err)
+      );
+    }
+  }
   return desfecho;
+}
+
+/** Manda o aviso pro WhatsApp da Julya (no horário da loja) e do Nhew (sempre). */
+async function avisarEquipePorWhatsapp(
+  supabase: Admin,
+  conversa: ConversaLinha,
+  resposta: RespostaIAAtendimento,
+  respondeuCliente: boolean,
+  agora: Date,
+  numerosAviso: NumerosAviso
+): Promise<void> {
+  const destinos = destinatariosAviso(agora, numerosAviso);
+  if (destinos.length === 0) return;
+  const texto = montarTextoAviso({
+    nomeCliente: conversa.cliente?.nome ?? null,
+    telefoneCliente: conversa.telefone,
+    motivo: resposta.motivoEquipe,
+    mensagemDaIA: respondeuCliente ? resposta.mensagem : null,
+    conversaId: conversa.id,
+  });
+  for (const local of destinos) {
+    const numero = paraFormatoInternacionalBR(local);
+    const { data: existente } = await supabase
+      .from("whatsapp_conversas")
+      .select("id, jid_envio")
+      .in("telefone", [numero, local])
+      .order("ultima_mensagem_em", { ascending: false, nullsFirst: false })
+      .limit(1)
+      .maybeSingle();
+    let alvo = existente as { id: string; jid_envio: string | null } | null;
+    if (!alvo) {
+      const { data: nova, error } = await supabase.from("whatsapp_conversas").insert({ telefone: numero, status: "aberta" }).select("id, jid_envio").single();
+      if (error || !nova) throw new Error(`Não foi possível criar a conversa do aviso: ${error?.message}`);
+      alvo = nova as { id: string; jid_envio: string | null };
+    }
+    await enviarMensagemIA({ conversaId: alvo.id, telefone: numero, texto, jidEnvio: alvo.jid_envio });
+  }
 }
 
 async function atualizarCrm(supabase: Admin, conversa: ConversaLinha, resposta: RespostaIAAtendimento): Promise<void> {
