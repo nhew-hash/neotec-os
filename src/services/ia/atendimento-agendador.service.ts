@@ -3,14 +3,16 @@ import { paraFormatoInternacionalBR } from "@/utils/telefone";
 import { enviarMensagemIA } from "@/services/whatsapp/whatsapp.service";
 import { aplicarSinaisScore } from "@/services/crm-pipeline/crm-score.service";
 import { gerarRespostaAtendimento, type RespostaIAAtendimento } from "./ia-atendimento.service";
-import { CONFIG_REGUA_PADRAO, decidirAcaoRegua, ehMensagemAutomatica, type MensagemRegua } from "./atendimento-regua";
-import { destinatariosAviso, montarTextoAviso, type NumerosAviso } from "./atendimento-aviso-equipe";
+import { CONFIG_REGUA_PADRAO, decidirAcaoRegua, ehMensagemAutomatica, precisaPerguntarQuemContinua, type ControleIA, type MensagemRegua } from "./atendimento-regua";
+import { destinatariosAviso, montarAvisoVisita, montarPerguntaQuemContinua, montarTextoAviso, type NumerosAviso } from "./atendimento-aviso-equipe";
 import { carregarEstoqueResumido, carregarTaxasCartao, formatarEstoqueParaPrompt, montarTranscricao, type MensagemTranscricao } from "./atendimento-contexto.service";
 
 /**
  * Roda a cada minuto (pg_cron → /api/cron/ia-atendimento). Olha as conversas
- * abertas, aplica a régua (6 min sem resposta, até 20h, follow-up 2h,
- * pergunta de encerrar em 1 dia, máximo 3 dias) e responde quem precisa.
+ * abertas, aplica a régua (responde em 1 min, 24h; follow-up 2h e pergunta
+ * de encerrar em 1 dia, só de dia; máximo 3 dias) e responde quem precisa.
+ * Quando a equipe entra numa conversa da IA, pergunta no WhatsApp da equipe
+ * quem continua (resposta "1 final" / "2 final", ver atendimento-decisao-equipe).
  *
  * Modo teste (configuracoes_ia.atendimento_modo_teste): gera a resposta e
  * grava em whatsapp_ia_simulacoes, sem mandar nada pro cliente.
@@ -31,7 +33,7 @@ interface ConversaLinha {
   nao_contatar: boolean | null;
   card_id: string | null;
   cliente_id: string | null;
-  ia_controle: { pulados?: string[] } | null;
+  ia_controle: ControleIA | null;
   ia_processando_ate: string | null;
   cliente: { nome: string | null } | null;
 }
@@ -105,6 +107,17 @@ export async function rodarAtendimentoIA(agora = new Date()): Promise<ResultadoR
   for (const conversa of candidatas) {
     resultado.avaliadas++;
     const lista = porConversa.get(conversa.id) ?? [];
+    if (!modoTeste) {
+      const marco = precisaPerguntarQuemContinua(conversa, lista, agora);
+      if (marco) {
+        try {
+          await perguntarQuemContinua(supabase, conversa, marco, agora, numerosAviso);
+          resultado.acoes.push({ conversaId: conversa.id, tipo: "perguntar_equipe", resultado: "enviada" });
+        } catch (err) {
+          console.error("Falha ao perguntar pra equipe quem continua", conversa.id, err);
+        }
+      }
+    }
     const decisao = decidirAcaoRegua(conversa, lista, agora);
     if (decisao.acao === "nada") continue;
     fila.push({ conversa, decisao, ultimaMensagemId: lista[lista.length - 1].id });
@@ -218,11 +231,24 @@ async function processarConversa(
 
   if (!modoTeste) {
     await atualizarCrm(supabase, conversa, resposta);
+    const ctl: ControleIA = { ...(conversa.ia_controle ?? {}), pulados: Array.from(pulados).slice(-50) };
+    let mudouCtl = false;
     if (resposta.chamarEquipe) {
-      await avisarEquipePorWhatsapp(supabase, conversa, resposta, desfecho === "enviada", agora, numerosAviso).catch((err) =>
-        console.error("Falha ao avisar a equipe pelo WhatsApp", conversa.id, err)
-      );
+      const ok = await avisarEquipePorWhatsapp(supabase, conversa, resposta, desfecho === "enviada", agora, numerosAviso).catch((err) => {
+        console.error("Falha ao avisar a equipe pelo WhatsApp", conversa.id, err);
+        return false;
+      });
+      if (ok) { ctl.pergunta_pendente_em = agora.toISOString(); mudouCtl = true; }
     }
+    if (desfecho === "enviada" && resposta.visitaMarcada && ctl.visita_avisada !== resposta.visitaMarcada) {
+      const texto = montarAvisoVisita({ nomeCliente: conversa.cliente?.nome ?? null, telefoneCliente: conversa.telefone, visita: resposta.visitaMarcada, resumo: resposta.resumo, conversaId: conversa.id });
+      const ok = await mandarPraEquipe(supabase, destinatariosAviso(agora, numerosAviso), texto).catch((err) => {
+        console.error("Falha ao avisar a visita marcada", conversa.id, err);
+        return false;
+      });
+      if (ok) { ctl.visita_avisada = resposta.visitaMarcada; mudouCtl = true; }
+    }
+    if (mudouCtl) await supabase.from("whatsapp_conversas").update({ ia_controle: ctl }).eq("id", conversa.id);
   }
   return desfecho;
 }
@@ -235,9 +261,7 @@ async function avisarEquipePorWhatsapp(
   respondeuCliente: boolean,
   agora: Date,
   numerosAviso: NumerosAviso
-): Promise<void> {
-  const destinos = destinatariosAviso(agora, numerosAviso);
-  if (destinos.length === 0) return;
+): Promise<boolean> {
   const texto = montarTextoAviso({
     nomeCliente: conversa.cliente?.nome ?? null,
     telefoneCliente: conversa.telefone,
@@ -245,6 +269,22 @@ async function avisarEquipePorWhatsapp(
     mensagemDaIA: respondeuCliente ? resposta.mensagem : null,
     conversaId: conversa.id,
   });
+  return mandarPraEquipe(supabase, destinatariosAviso(agora, numerosAviso), texto);
+}
+
+/** A equipe respondeu uma conversa que a IA atendia: pergunta (uma vez) quem continua. */
+async function perguntarQuemContinua(supabase: Admin, conversa: ConversaLinha, marco: string, agora: Date, numerosAviso: NumerosAviso): Promise<void> {
+  const texto = montarPerguntaQuemContinua({ nomeCliente: conversa.cliente?.nome ?? null, telefoneCliente: conversa.telefone, conversaId: conversa.id });
+  // Marca antes de mandar: se o envio falhar, não fica perguntando todo minuto.
+  const ctl: ControleIA = { ...(conversa.ia_controle ?? {}), pergunta_equipe_apos: marco, pergunta_pendente_em: agora.toISOString() };
+  await supabase.from("whatsapp_conversas").update({ ia_controle: ctl }).eq("id", conversa.id);
+  conversa.ia_controle = ctl;
+  await mandarPraEquipe(supabase, destinatariosAviso(agora, numerosAviso), texto);
+}
+
+/** Envia o texto pra cada número da equipe, na conversa daquele número (cria se não existir). */
+export async function mandarPraEquipe(supabase: Admin, destinos: string[], texto: string): Promise<boolean> {
+  if (destinos.length === 0) return false;
   for (const local of destinos) {
     const numero = paraFormatoInternacionalBR(local);
     const { data: existente } = await supabase
@@ -262,6 +302,7 @@ async function avisarEquipePorWhatsapp(
     }
     await enviarMensagemIA({ conversaId: alvo.id, telefone: numero, texto, jidEnvio: alvo.jid_envio });
   }
+  return true;
 }
 
 async function atualizarCrm(supabase: Admin, conversa: ConversaLinha, resposta: RespostaIAAtendimento): Promise<void> {

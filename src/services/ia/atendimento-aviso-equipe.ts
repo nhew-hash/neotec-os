@@ -37,12 +37,22 @@ export function destinatariosAviso(agora: Date, numeros: NumerosAviso): string[]
   return lista;
 }
 
-function formatarTelefone(t: string): string {
-  const d = soDigitos(t).replace(/^55(?=\d{10,11}$)/, "");
-  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
-  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
-  return t;
+/** Últimos 4 dígitos do telefone do cliente — é o "código" que a equipe responde. */
+export function finalTelefone(t: string): string {
+  return soDigitos(t).slice(-4);
 }
+
+function quemE(nomeCliente: string | null, telefoneCliente: string): string {
+  const nome = nomeCliente?.trim();
+  return nome ? `${nome} (final ${finalTelefone(telefoneCliente)})` : `Cliente final ${finalTelefone(telefoneCliente)}`;
+}
+
+function linhasResposta(telefoneCliente: string, assumir: string): string {
+  const f = finalTelefone(telefoneCliente);
+  return `Responda:\n*1 ${f}* pra IA continuar o atendimento\n*2 ${f}* ${assumir}`;
+}
+
+const linkConversa = (id: string) => `Abrir a conversa: https://neotecbrasil.com/comunicacao/${id}`;
 
 export function montarTextoAviso(input: {
   nomeCliente: string | null;
@@ -51,10 +61,9 @@ export function montarTextoAviso(input: {
   mensagemDaIA: string | null;
   conversaId: string;
 }): string {
-  const quem = input.nomeCliente?.trim() ? `${input.nomeCliente.trim()} — ${formatarTelefone(input.telefoneCliente)}` : formatarTelefone(input.telefoneCliente);
   const partes = [
-    "🤖 A IA precisa de você num atendimento",
-    `Cliente: ${quem}\nMotivo: ${input.motivo?.trim() || "ver a conversa"}`,
+    `🤖 A IA precisa de você: ${quemE(input.nomeCliente, input.telefoneCliente)}`,
+    `Motivo: ${input.motivo?.trim() || "ver a conversa"}`,
   ];
   if (input.mensagemDaIA?.trim()) {
     const curta = input.mensagemDaIA.trim().replace(/\s+/g, " ");
@@ -62,6 +71,53 @@ export function montarTextoAviso(input: {
   } else {
     partes.push("A IA não respondeu o cliente, ficou pra vocês.");
   }
-  partes.push(`Abrir a conversa: https://neotecbrasil.com/comunicacao/${input.conversaId}`);
+  partes.push(linhasResposta(input.telefoneCliente, "pra você assumir"));
+  partes.push(linkConversa(input.conversaId));
   return partes.join("\n\n");
+}
+
+/** Alguém da loja respondeu uma conversa que a IA estava atendendo. */
+export function montarPerguntaQuemContinua(input: { nomeCliente: string | null; telefoneCliente: string; conversaId: string }): string {
+  return [
+    `🤖 Alguém da loja respondeu ${quemE(input.nomeCliente, input.telefoneCliente)}.`,
+    "Posso continuar o atendimento ou você continua?",
+    linhasResposta(input.telefoneCliente, "pra você continuar"),
+    linkConversa(input.conversaId),
+  ].join("\n\n");
+}
+
+/** O cliente confirmou dia e hora pra vir na loja. */
+export function montarAvisoVisita(input: { nomeCliente: string | null; telefoneCliente: string; visita: string; resumo: string | null; conversaId: string }): string {
+  const partes = [`📅 ${quemE(input.nomeCliente, input.telefoneCliente)} marcou visita: ${input.visita.trim()}.`];
+  if (input.resumo?.trim()) partes.push(`Resumo: ${input.resumo.trim()}`);
+  partes.push(linkConversa(input.conversaId));
+  return partes.join("\n\n");
+}
+
+export type EscolhaEquipe = "ia" | "equipe";
+
+/**
+ * Lê a resposta da Julya/Nhew: "1 6917", "2", "*1* 6917", "1-6917",
+ * "ia continua", "pode continuar", "eu continuo", "deixa comigo".
+ * Devolve null se não parece resposta à pergunta (aí a mensagem segue o caminho normal).
+ */
+export function interpretarDecisaoEquipe(texto: string | null | undefined): { escolha: EscolhaEquipe; final: string | null } | null {
+  const t = (texto ?? "").trim().toLowerCase().replace(/[*_~]/g, "");
+  if (!t || t.length > 60) return null;
+  const num = t.match(/^([12])(?:\s*[-–:.]?\s*(\d{4}))?\s*[.!]?$/);
+  if (num) return { escolha: num[1] === "1" ? "ia" : "equipe", final: num[2] ?? null };
+  const palavras = t.match(/^(.+?)(?:\s*[-–:,]?\s*(\d{4}))?\s*[.!]?$/);
+  if (!palavras) return null;
+  const frase = palavras[1].trim();
+  const final = palavras[2] ?? null;
+  if (/^(ia|a ia|ia continua|a ia continua|pode|pode continuar|pode seguir|continua|continue|segue|pode ir)$/.test(frase)) return { escolha: "ia", final };
+  if (/^(eu|eu mesmo|eu mesma|eu continuo|eu assumo|assumo|deixa comigo|comigo)$/.test(frase)) return { escolha: "equipe", final };
+  return null;
+}
+
+export function montarConfirmacaoDecisao(escolha: EscolhaEquipe, nomeCliente: string | null, telefoneCliente: string): string {
+  const quem = quemE(nomeCliente, telefoneCliente);
+  return escolha === "ia"
+    ? `Beleza, sigo com ${quem}.`
+    : `Fechado, ${quem} fica com você. Fico fora dessa conversa pelas próximas 12 horas.`;
 }
