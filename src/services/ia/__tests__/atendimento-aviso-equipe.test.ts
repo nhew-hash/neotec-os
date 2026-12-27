@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { destinatariosAviso, interpretarDecisaoEquipe, lojaAberta, montarAvisoVisita, montarConfirmacaoDecisao, montarPerguntaQuemContinua, montarTextoAviso } from "../atendimento-aviso-equipe";
+import { destinatariosAviso, interpretarDecisaoEquipe, interpretarRespostaLivre, montarConfirmacaoRespostaCliente, montarPromptRespostaLivre, lojaAberta, montarAvisoVisita, montarConfirmacaoDecisao, montarPerguntaQuemContinua, montarTextoAviso } from "../atendimento-aviso-equipe";
 
 const brt = (dia: number, hora: number, min = 0) => new Date(Date.UTC(2026, 11, dia, hora + 3, min));
 const numeros = { dono: "34933001898", equipeHorario: "(34) 98891-5600" };
@@ -57,5 +57,17 @@ describe("aviso pra equipe quando a IA passa o caso", () => {
     expect(interpretarDecisaoEquipe("")).toBeNull();
     expect(interpretarDecisaoEquipe("eu vou almoçar")).toBeNull();
     expect(interpretarDecisaoEquipe("pode ser amanhã?")).toBeNull();
+  });
+  it("resposta livre da equipe: lê o JSON da IA com segurança", () => {
+    const prompt = montarPromptRespostaLivre("leva uns 20 minutos", [{ final: "6917", nome: "Bia", motivo: "Confirmar quanto tempo leva a simulação." }]);
+    expect(prompt).toContain("final 6917 (Bia): Confirmar quanto tempo leva a simulação.");
+    expect(prompt).toContain('"leva uns 20 minutos"');
+    expect(interpretarRespostaLivre('{"final":"6917","acao":"resposta_pro_cliente","mensagem_cliente":"A simulação leva uns 20 minutinhos."}'))
+      .toEqual({ final: "6917", acao: "resposta_pro_cliente", mensagemCliente: "A simulação leva uns 20 minutinhos." });
+    expect(interpretarRespostaLivre('{"final":null,"acao":"ia_continua","mensagem_cliente":"x"}')).toEqual({ final: null, acao: "ia_continua", mensagemCliente: null });
+    expect(interpretarRespostaLivre('{"acao":"resposta_pro_cliente","mensagem_cliente":""}').acao).toBe("nada");
+    expect(interpretarRespostaLivre('{"acao":"apagar_tudo"}').acao).toBe("nada");
+    expect(interpretarRespostaLivre("não é json").acao).toBe("nada");
+    expect(montarConfirmacaoRespostaCliente("Bia", "556296786917", "Leva uns 20 minutinhos.")).toContain('Mandei pra Bia (final 6917):');
   });
 });

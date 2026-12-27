@@ -50,6 +50,8 @@ export interface ControleIA {
   pergunta_equipe_apos?: string | null;
   /** Quando a IA perguntou pra equipe "quem continua" (ou passou o caso) e ainda espera a resposta 1/2. */
   pergunta_pendente_em?: string | null;
+  /** O que a IA perguntou pra equipe (motivo do aviso), pra entender a resposta livre do Nhew/Julya. */
+  pergunta_motivo?: string | null;
   /** Já avisou a equipe que o cliente marcou visita (texto do agendamento avisado). */
   visita_avisada?: string | null;
 }
