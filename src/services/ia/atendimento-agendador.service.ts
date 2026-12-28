@@ -6,7 +6,7 @@ import { gerarRespostaAtendimento, type RespostaIAAtendimento } from "./ia-atend
 import { CONFIG_REGUA_PADRAO, decidirAcaoRegua, ehMensagemAutomatica, precisaPerguntarQuemContinua, type ControleIA, type MensagemRegua } from "./atendimento-regua";
 import { destinatariosAviso, montarAvisoVisita, montarPerguntaQuemContinua, montarTextoAviso, type NumerosAviso } from "./atendimento-aviso-equipe";
 import { lerMidiasDoCliente, type MensagemComMidia } from "./atendimento-midia.service";
-import { carregarEstoqueResumido, carregarTaxasCartao, formatarEstoqueParaPrompt, montarTranscricao } from "./atendimento-contexto.service";
+import { carregarEstoqueResumido, carregarTabelaLocacao, carregarTaxasCartao, formatarEstoqueParaPrompt, montarTranscricao } from "./atendimento-contexto.service";
 
 /**
  * Roda a cada minuto (pg_cron → /api/cron/ia-atendimento). Olha as conversas
@@ -131,8 +131,12 @@ export async function rodarAtendimentoIA(agora = new Date()): Promise<ResultadoR
   let estoqueTexto: string | null = null;
   for (const item of fila.slice(0, MAX_ACOES_POR_RODADA)) {
     if (estoqueTexto === null) {
-      const [estoque, taxas] = await Promise.all([carregarEstoqueResumido(), carregarTaxasCartao()]);
-      estoqueTexto = formatarEstoqueParaPrompt(estoque, taxas);
+      const [estoque, taxas, locacao] = await Promise.all([
+        carregarEstoqueResumido(),
+        carregarTaxasCartao(),
+        carregarTabelaLocacao().catch(() => ""), // sem a tabela, a IA só não cita valor de locação
+      ]);
+      estoqueTexto = formatarEstoqueParaPrompt(estoque, taxas) + (locacao ? `\n\n${locacao}` : "");
     }
     try {
       const r = await processarConversa(supabase, item.conversa, item.decisao.acao, item.decisao.chave, item.ultimaMensagemId, estoqueTexto, modoTeste, agora, null, numerosAviso);

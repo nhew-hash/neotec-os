@@ -183,7 +183,7 @@ export function mensagemWhatsapp(l: RespostasFunil, nome: string): string {
       `Valor mensal disponível: ${rotuloDe(MENSAL_BOLETO, r.mensal)}`,
       `Modelo desejado: ${rotuloDe(MODELOS_BOLETO, r.modeloDesejado)}`,
       "",
-      "Gostaria de agendar uma visita presencial.",
+      "Quero fazer minha análise.",
     ].join("\n");
   }
   if (l.funil === "quero_meu_iphone") {
