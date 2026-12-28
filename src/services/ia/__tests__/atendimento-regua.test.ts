@@ -24,7 +24,7 @@ describe("régua do atendimento", () => {
     expect(decidirAcaoRegua(aberta, [msg("entrada", brt(23, 13, 30))], new Date(brt(23, 13, 31))).acao).toBe("responder");
   });
 
-  it("Julya respondeu → IA não entra; cliente escreve de novo e Julya some 6 min → IA volta", () => {
+  it("Julya respondeu → IA não entra; cliente escreve de novo e Julya some 2 min → IA volta", () => {
     const base = [msg("entrada", brt(23, 10, 0)), msg("saida", brt(23, 10, 2), "Oii, me chamo Julya")];
     expect(decidirAcaoRegua(aberta, base, new Date(brt(23, 10, 30))).acao).toBe("nada");
     const depois = [...base, msg("entrada", brt(23, 11, 0), "e no boleto?")];
@@ -37,13 +37,13 @@ describe("régua do atendimento", () => {
     expect(decidirAcaoRegua(aberta, [msg("entrada", brt(27, 3, 0))], new Date(brt(27, 3, 1))).acao).toBe("responder");
   });
 
-  it("equipe respondeu e não disse se a IA continua: volta à espera de 6 min", () => {
+  it("equipe respondeu e não disse se a IA continua: espera 2 min", () => {
     const conversa = [
       msg("entrada", brt(23, 10, 0)), msg("saida", brt(23, 10, 1), "oi! tem sim", { enviado_por_ia: true, ia_tipo: "responder" }),
       msg("saida", brt(23, 10, 5), "Oii, aqui é a Julya"), msg("entrada", brt(23, 10, 10), "e no boleto?"),
     ];
-    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(23, 10, 12))).acao).toBe("nada");
-    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(23, 10, 17))).acao).toBe("responder");
+    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(23, 10, 11))).acao).toBe("nada");
+    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(23, 10, 12))).acao).toBe("responder");
     // Julya respondeu "1": a IA continua na hora
     const liberada = { ...aberta, ia_controle: { ia_continua_desde: brt(23, 10, 8) } };
     expect(decidirAcaoRegua(liberada, conversa, new Date(brt(23, 10, 11))).acao).toBe("responder");
@@ -73,9 +73,12 @@ describe("régua do atendimento", () => {
     expect(decidirAcaoRegua(aberta, sabado, new Date(brt(26, 15, 0))).acao).toBe("nada");
   });
 
-  it("só áudio fica pra equipe", () => {
-    const d = decidirAcaoRegua(aberta, [msg("entrada", brt(23, 10, 0), "[audio]", { tipo: "audio" })], new Date(brt(23, 10, 30)));
-    expect(d.acao).toBe("nada");
+  it("só áudio ou foto também é respondido; documento e mídia de mais de 1 dia ficam pra equipe", () => {
+    const so = (tipo: string) => [msg("entrada", brt(23, 10, 0), `[${tipo}]`, { tipo })];
+    expect(decidirAcaoRegua(aberta, so("audio"), new Date(brt(23, 10, 1))).acao).toBe("responder");
+    expect(decidirAcaoRegua(aberta, so("imagem"), new Date(brt(23, 10, 1))).acao).toBe("responder");
+    expect(decidirAcaoRegua(aberta, so("documento"), new Date(brt(23, 10, 30))).acao).toBe("nada");
+    expect(decidirAcaoRegua(aberta, so("audio"), new Date(brt(24, 10, 30))).acao).toBe("nada");
   });
 
   it("follow-up em 2h, pergunta de encerrar 1 dia depois, e para", () => {

@@ -105,7 +105,7 @@ QUANDO NÃO ENVIAR (decisao = "nao_enviar")
 - Em follow-up: se a equipe já fez um follow-up depois da última mensagem do cliente, ou se não faz sentido cobrar o cliente agora.
 
 TIPOS DE TAREFA
-- "responder": o cliente mandou mensagem e está esperando. Responda agora (o tempo de espera já foi conferido antes de chegar aqui, nunca deixe de responder por causa de tempo). Responda tudo o que ele mandou desde a última resposta da loja, numa mensagem só. Se ele mandou áudio ou foto junto com texto, responda o texto; não finja que ouviu o áudio nem viu a foto.
+- "responder": o cliente mandou mensagem e está esperando. Responda agora (o tempo de espera já foi conferido antes de chegar aqui, nunca deixe de responder por causa de tempo). Responda tudo o que ele mandou desde a última resposta da loja, numa mensagem só. Áudio e foto do cliente aparecem na conversa já em texto ("[áudio: ...]", "[foto: ...]"): responda normalmente o que ele disse ou mostrou, sem comentar que foi transcrito. Se aparecer "que não foi possível ouvir" ou "ver" e só isso estiver esperando resposta, não finja que ouviu ou viu: peça com gentileza pra ele escrever e chame a equipe. Foto de comprovante de pagamento: nunca confirme o pagamento, agradeça, diga que a equipe vai conferir e chame a equipe.
 - "followup": o cliente não responde há mais de 2 horas. Mande UMA mensagem curta retomando exatamente o assunto dele (modelo, valor, simulação), com uma pergunta fácil. Nada de "conseguiu ver as opções?" genérico.
 - "encerrar": o cliente não responde há 1 dia depois do follow-up. Pergunte com gentileza se ele ainda tem interesse ou se pode encerrar o atendimento, deixando a porta aberta.
 

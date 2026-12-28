@@ -6,13 +6,15 @@
  * - Se a Julya (ou alguém da equipe) responder numa conversa que a IA
  *   estava atendendo, a IA pergunta no WhatsApp da equipe se continua ou se
  *   a equipe continua. "Equipe continua" tira a IA da conversa por 12h.
- *   Enquanto ninguém responde a pergunta, vale a regra antiga: a IA só volta
- *   se o cliente ficar 6 minutos sem resposta.
+ *   Enquanto ninguém responde a pergunta, a IA volta se o cliente ficar 2
+ *   minutos sem resposta (28/12; antes eram 6 e parecia travada).
+ * - Só áudio ou foto também é respondido (a mídia vira texto antes, ver
+ *   atendimento-midia.service), desde que tenha chegado há menos de 24h.
  * - Responde 24h por dia, todo dia (regra do dono, 26/12: "deixa a IA
- *   ligada 24h"): de noite também espera os 6 minutos e responde.
+ *   ligada 24h"): de noite também responde.
  * - Follow-up e a pergunta de encerrar só saem de dia (9h às 20h, sábado
  *   até as 14h), pra IA não chamar cliente parado de madrugada.
- * - Follow-up no máximo 3 dias: responde na hora (6 min), manda UM
+ * - Follow-up no máximo 3 dias: responde na hora, manda UM
  *   follow-up depois de 2h sem resposta do cliente, e depois de 1 dia sem
  *   resposta pergunta se quer encerrar o atendimento. Depois disso, nada.
  *
@@ -73,7 +75,7 @@ export interface ConfigRegua {
 
 export const CONFIG_REGUA_PADRAO: ConfigRegua = {
   esperaMinutos: 1,
-  esperaComEquipeMinutos: 6,
+  esperaComEquipeMinutos: 2,
   horaInicio: 9,
   horaFim: 20,
   horaFimSabado: 14,
@@ -166,7 +168,11 @@ export function decidirAcaoRegua(
     if (pulados.has(chave)) return { acao: "nada", motivo: "IA já avaliou e decidiu não responder" };
 
     const temTexto = pendentes.some((m) => m.tipo === "texto" && (m.conteudo ?? "").trim().length > 0);
-    if (!temTexto) return { acao: "nada", motivo: "só áudio/foto — fica pra equipe" };
+    if (!temTexto) {
+      const temMidia = pendentes.some((m) => m.tipo === "audio" || m.tipo === "imagem");
+      if (!temMidia) return { acao: "nada", motivo: "só documento — fica pra equipe" };
+      if (agoraMs - tUltimaEntrada > 24 * 3600_000) return { acao: "nada", motivo: "áudio/foto de mais de 1 dia — fica pra equipe" };
+    }
 
     const espera = equipeAtiva(conversa, mensagens, agora) ? cfg.esperaComEquipeMinutos : cfg.esperaMinutos;
     const inicioContagem = cfg.responder24h
@@ -223,7 +229,7 @@ function ehDaEquipe(m: MensagemRegua): boolean {
 
 /**
  * A equipe mandou mensagem nesta conversa nas últimas 12h e ainda não disse
- * que a IA pode continuar? Então a IA espera os 6 minutos da regra antiga.
+ * que a IA pode continuar? Então a IA espera um pouco mais (2 min) antes de entrar.
  */
 export function equipeAtiva(conversa: ConversaRegua, mensagens: MensagemRegua[], agora: Date): boolean {
   const desde = Math.max(

@@ -637,8 +637,8 @@ export async function receberMensagemNormalizada(msg: MensagemRecebidaNormalizad
   }
 
   // IA de Atendimento: não responde mais na hora. Quem responde é o
-  // agendador (/api/cron/ia-atendimento, a cada minuto), depois de 6 minutos
-  // sem resposta da equipe — ver atendimento-agendador.service.ts.
+  // agendador (/api/cron/ia-atendimento, a cada minuto), 1 minuto depois
+  // (2 se a equipe está na conversa) — ver atendimento-agendador.service.ts.
 }
 
 type AdminClient = ReturnType<typeof createAdminClient>;
