@@ -5,7 +5,8 @@ import { aplicarSinaisScore } from "@/services/crm-pipeline/crm-score.service";
 import { gerarRespostaAtendimento, type RespostaIAAtendimento } from "./ia-atendimento.service";
 import { CONFIG_REGUA_PADRAO, decidirAcaoRegua, ehMensagemAutomatica, precisaPerguntarQuemContinua, type ControleIA, type MensagemRegua } from "./atendimento-regua";
 import { destinatariosAviso, montarAvisoVisita, montarPerguntaQuemContinua, montarTextoAviso, type NumerosAviso } from "./atendimento-aviso-equipe";
-import { carregarEstoqueResumido, carregarTaxasCartao, formatarEstoqueParaPrompt, montarTranscricao, type MensagemTranscricao } from "./atendimento-contexto.service";
+import { lerMidiasDoCliente, type MensagemComMidia } from "./atendimento-midia.service";
+import { carregarEstoqueResumido, carregarTaxasCartao, formatarEstoqueParaPrompt, montarTranscricao } from "./atendimento-contexto.service";
 
 /**
  * Roda a cada minuto (pg_cron → /api/cron/ia-atendimento). Olha as conversas
@@ -171,11 +172,12 @@ async function processarConversa(
 
   const { data: ultimas } = await supabase
     .from("whatsapp_mensagens")
-    .select("id, direcao, tipo, conteudo, criado_em, enviado_por_ia, enviado_por")
+    .select("id, direcao, tipo, conteudo, criado_em, enviado_por_ia, enviado_por, url_midia, transcricao_midia")
     .eq("conversa_id", conversa.id)
     .order("criado_em", { ascending: false })
     .limit(MENSAGENS_NA_TRANSCRICAO);
-  const historico = ((ultimas ?? []) as (MensagemTranscricao & { id: string })[]).reverse();
+  const historico = ((ultimas ?? []) as MensagemComMidia[]).reverse();
+  await lerMidiasDoCliente(historico);
 
   const resposta = await gerarRespostaAtendimento({
     tipo,

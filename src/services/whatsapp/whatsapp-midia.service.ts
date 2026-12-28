@@ -28,5 +28,7 @@ const EXTENSAO_POR_MIME: Record<string, string> = {
 };
 
 export function extensaoPorMimeType(mimeType: string): string {
-  return EXTENSAO_POR_MIME[mimeType] ?? mimeType.split("/")[1] ?? "bin";
+  // "audio/ogg; codecs=opus" → "audio/ogg" (senão o arquivo vira "x.ogg; codecs=opus").
+  const tipo = mimeType.split(";")[0].trim().toLowerCase();
+  return EXTENSAO_POR_MIME[tipo] ?? tipo.split("/")[1] ?? "bin";
 }

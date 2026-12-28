@@ -179,6 +179,8 @@ export interface MensagemTranscricao {
   criado_em: string;
   enviado_por_ia?: boolean | null;
   enviado_por?: string | null;
+  /** Áudio transcrito / foto descrita (ver atendimento-midia.service). */
+  transcricao_midia?: string | null;
 }
 
 const fmtHora = (iso: string) => {
@@ -193,6 +195,12 @@ export function montarTranscricao(mensagens: MensagemTranscricao[], ehAutomatica
   return mensagens
     .map((m) => {
       const quem = m.direcao === "entrada" ? "CLIENTE" : m.enviado_por_ia ? "IA (você)" : ehAutomatica(m) ? "SAUDAÇÃO AUTOMÁTICA" : "LOJA (Julya/equipe)";
+      if (m.direcao === "entrada" && (m.tipo === "audio" || m.tipo === "imagem")) {
+        const rotulo = m.tipo === "audio" ? "áudio" : "foto";
+        const legenda = m.conteudo && m.conteudo !== `[${m.tipo}]` ? ` Legenda: ${m.conteudo}` : "";
+        const lido = m.transcricao_midia ? `${rotulo}: ${m.transcricao_midia}` : `${rotulo} que não foi possível ${m.tipo === "audio" ? "ouvir" : "ver"}`;
+        return `[${fmtHora(m.criado_em)}] ${quem}: [${lido}]${legenda}`;
+      }
       const corpo = m.tipo === "texto" ? (m.conteudo ?? "").trim() : `[${m.tipo}${m.conteudo && m.conteudo !== `[${m.tipo}]` ? `: ${m.conteudo}` : ""}]`;
       return `[${fmtHora(m.criado_em)}] ${quem}: ${corpo}`;
     })
