@@ -165,5 +165,8 @@ describe("resposta da IA", () => {
     expect(sistema).toMatch(/restante .*na loja/);
     // a espera é decidida pela régua; o texto pra IA não pode falar em "6 minutos" (ela deixou de responder por isso em 27/12)
     expect(sistema).not.toMatch(/6 minutos/);
+    // regra do dono (28/12): Android não entra na troca
+    expect(sistema).toMatch(/SÓ iPhone na troca/);
+    expect(sistema).toMatch(/Android .*não pega/);
   });
 });
