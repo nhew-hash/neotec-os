@@ -118,6 +118,29 @@ export async function carregarTaxasCartao(): Promise<Map<number, number>> {
   return new Map((data ?? []).map((t) => [Number(t.parcela), Number(t.taxa_percentual)]));
 }
 
+/**
+ * Tabela da locação (NeoLoc) que o dono cadastrou no Crediário (ci_condicoes).
+ * Vai junto do estoque pra IA poder dizer "como fica na locação" com os números reais.
+ */
+export async function carregarTabelaLocacao(): Promise<string> {
+  const supabase = createAdminClient();
+  const { data } = await supabase
+    .from("ci_condicoes")
+    .select("modelo, entrada, parcelas, valor_parcela")
+    .eq("modalidade", "neoloc")
+    .eq("ativo", true)
+    .order("entrada", { ascending: true })
+    .limit(100);
+  return formatarTabelaLocacao((data ?? []) as { modelo: string; entrada: number | string; parcelas: number; valor_parcela: number | string }[]);
+}
+
+export function formatarTabelaLocacao(linhas: { modelo: string; entrada: number | string; parcelas: number; valor_parcela: number | string }[]): string {
+  if (linhas.length === 0) return "";
+  const real = (v: number | string) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const corpo = linhas.map((l) => `- ${l.modelo}: entrada de ${real(l.entrada)} + ${l.parcelas}x de ${real(l.valor_parcela)} por mês`).join("\n");
+  return `TABELA DA LOCAÇÃO (sem consulta ao SPC; valores da loja):\n${corpo}`;
+}
+
 export async function carregarEstoqueResumido(): Promise<LinhaEstoque[]> {
   const supabase = createAdminClient();
 

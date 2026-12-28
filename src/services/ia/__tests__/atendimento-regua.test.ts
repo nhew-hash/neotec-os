@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decidirAcaoRegua, ehMensagemAutomatica, precisaPerguntarQuemContinua, type MensagemRegua } from "../atendimento-regua";
-import { agruparEstoque, valorParcelaCartao } from "../atendimento-contexto.service";
+import { agruparEstoque, formatarTabelaLocacao, valorParcelaCartao } from "../atendimento-contexto.service";
 import { interpretarResposta, temLinkEstranho, LINK_FORMULARIO_BOLETO, montarSistemaAtendimento, INFORMACOES_LOJA_PADRAO } from "../ia-atendimento.service";
 
 const aberta = { status: "aberta", ia_pausada: false, nao_contatar: false, ia_controle: null };
@@ -162,10 +162,14 @@ describe("resposta da IA", () => {
     expect(ok.decisao).toBe("enviar");
   });
 
-  it("instruções mandam o formulário do boleto e dizem que o resto é na loja", () => {
+  it("instruções mandam o formulário do boleto e oferecem a análise à distância", () => {
     const sistema = montarSistemaAtendimento(INFORMACOES_LOJA_PADRAO);
     expect(sistema).toContain(LINK_FORMULARIO_BOLETO);
-    expect(sistema).toMatch(/restante .*na loja/);
+    // regra do dono (28/12): a análise do boleto pode ser à distância; na loja só pra fechar
+    expect(sistema).toMatch(/ANÁLISE À DISTÂNCIA/);
+    expect(sistema).toMatch(/Nunca diga que a análise "só pode ser presencial"/);
+    expect(sistema).toMatch(/NÃO pede CPF/);
+    expect(sistema).not.toMatch(/precisa vir na loja\./);
     // a espera é decidida pela régua; o texto pra IA não pode falar em "6 minutos" (ela deixou de responder por isso em 27/12)
     expect(sistema).not.toMatch(/6 minutos/);
     // regra do dono (28/12): Android não entra na troca
@@ -173,5 +177,12 @@ describe("resposta da IA", () => {
     expect(sistema).toMatch(/Android .*não pega/);
     expect(sistema).toMatch(/COMPRA iPhone usado/);
     expect(sistema).toMatch(/Notebook a loja não compra/);
+  });
+
+  it("tabela da locação sai com os valores reais e some quando está vazia", () => {
+    expect(formatarTabelaLocacao([])).toBe("");
+    const t = formatarTabelaLocacao([{ modelo: "iPhone 13", entrada: "900.00", parcelas: 12, valor_parcela: "350.00" }]);
+    expect(t).toMatch(/TABELA DA LOCAÇÃO/);
+    expect(t).toMatch(/iPhone 13: entrada de R\$\s?900,00 \+ 12x de R\$\s?350,00/);
   });
 });

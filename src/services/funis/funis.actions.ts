@@ -119,7 +119,7 @@ export async function enviarLeadFunilAction(input: unknown): Promise<ActionResul
           origem: origemCrm(a.utmSource),
           campanha_origem: campanhaOrigem,
           instituicao_origem: instituicao?.slug ?? null,
-          proxima_acao: "Chamar no WhatsApp e agendar a visita presencial",
+          proxima_acao: "Chamar no WhatsApp, mandar o link de autorização de crédito e dar o resultado no mesmo dia",
         };
         let { data: card, error: eCard } = await admin.from("crm_cards").insert(dadosCard).select("id").maybeSingle();
         if (colunaInexistente(eCard)) ({ data: card } = await admin.from("crm_cards").insert(semColunasFase283(dadosCard)).select("id").maybeSingle());

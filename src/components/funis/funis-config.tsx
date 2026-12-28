@@ -11,9 +11,9 @@ const s = (r: Respostas, k: string) => (typeof r[k] === "string" ? (r[k] as stri
 const BOLETO: ConfigFunil = {
   funil: "iphone_boleto",
   titulo: "Seu próximo iPhone está mais perto do que você imagina!",
-  subtitulo: "Conquiste seu iPhone com condições de pagamento mensal. Consulte as opções disponíveis e agende seu atendimento presencial na Neotec.",
+  subtitulo: "Conquiste seu iPhone pagando por mês, com entrada a partir de R$ 600. A análise é feita pelo WhatsApp, sem sair de casa, e na loja você vem só para fechar e pegar o aparelho.",
   cta: "QUERO MEU IPHONE",
-  destaques: ["Pagamento mensal com entrada", "Seu iPhone usado pode virar entrada", "Consulta e avaliação na loja"],
+  destaques: ["Entrada a partir de R$ 600", "Análise pelo WhatsApp, resultado no mesmo dia", "Locação sem consulta ao SPC"],
   etapas: [
     { id: "entrada", tipo: "opcoes", pergunta: "Quanto você consegue dar de entrada?", opcoes: ENTRADA_BOLETO },
     { id: "temUsado", tipo: "simnao", pergunta: "Você possui um iPhone usado para dar como entrada?", seSim: { id: "modeloUsado", pergunta: "Qual é o modelo do seu iPhone?", placeholder: "Ex.: iPhone 12 Pro Max 128 GB" } },
@@ -31,9 +31,9 @@ const BOLETO: ConfigFunil = {
     etapaId === "temUsado" && !boletoAtendeRequisito({ entrada: s(r, "entrada"), temUsado: r.temUsado === true, modeloUsado: s(r, "modeloUsado") })
       ? MENSAGEM_SEM_REQUISITO_BOLETO
       : null,
-  textoSucesso: "Perfeito! Recebemos suas informações. Agora vamos agendar sua visita à Neotec para conhecer as opções, realizar sua consulta e avaliar seu aparelho, se houver.",
-  botaoSucesso: "AGENDAR MINHA VISITA PELO WHATSAPP",
-  avisoPresencial: "A consulta das condições e a avaliação do usado são feitas pessoalmente na loja. Enviar o formulário não é aprovação.",
+  textoSucesso: "Perfeito! Recebemos suas informações. Chame a gente no WhatsApp: fazemos a sua análise por lá e o resultado sai no mesmo dia.",
+  botaoSucesso: "FAZER MINHA ANÁLISE PELO WHATSAPP",
+  avisoPresencial: "A análise de crédito é feita pelo WhatsApp, com a sua autorização. O iPhone usado é avaliado na loja. Enviar o formulário não é aprovação.",
 };
 
 const QUERO: ConfigFunil = {
