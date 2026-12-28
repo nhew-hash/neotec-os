@@ -168,5 +168,7 @@ describe("resposta da IA", () => {
     // regra do dono (28/12): Android não entra na troca
     expect(sistema).toMatch(/SÓ iPhone na troca/);
     expect(sistema).toMatch(/Android .*não pega/);
+    expect(sistema).toMatch(/COMPRA iPhone usado/);
+    expect(sistema).toMatch(/Notebook a loja não compra/);
   });
 });
