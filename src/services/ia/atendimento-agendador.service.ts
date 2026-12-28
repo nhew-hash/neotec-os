@@ -233,7 +233,9 @@ async function processarConversa(
     await atualizarCrm(supabase, conversa, resposta);
     const ctl: ControleIA = { ...(conversa.ia_controle ?? {}), pulados: Array.from(pulados).slice(-50) };
     let mudouCtl = false;
-    if (resposta.chamarEquipe) {
+    // Aviso já mandado há menos de 2h e ainda sem resposta da equipe: não manda outro igual.
+    const avisoRecente = !!ctl.pergunta_pendente_em && agora.getTime() - new Date(ctl.pergunta_pendente_em).getTime() < 2 * 3600_000;
+    if (resposta.chamarEquipe && !avisoRecente) {
       const ok = await avisarEquipePorWhatsapp(supabase, conversa, resposta, desfecho === "enviada", agora, numerosAviso).catch((err) => {
         console.error("Falha ao avisar a equipe pelo WhatsApp", conversa.id, err);
         return false;
