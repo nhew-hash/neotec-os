@@ -1,3 +1,4 @@
+import { NOME_ASSINATURA_IA } from "@/services/whatsapp/assinatura";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { paraFormatoInternacionalBR } from "@/utils/telefone";
 import { enviarMensagemIA } from "@/services/whatsapp/whatsapp.service";
@@ -219,7 +220,7 @@ async function processarConversa(
     });
     desfecho = resposta.decisao === "nao_enviar" ? `não enviou: ${resposta.motivoNaoEnviar ?? "sem motivo"}` : "simulada (modo teste)";
   } else {
-    await enviarMensagemIA({ conversaId: conversa.id, telefone: conversa.telefone, texto: resposta.mensagem!, jidEnvio: conversa.jid_envio, iaTipo: tipo });
+    await enviarMensagemIA({ conversaId: conversa.id, telefone: conversa.telefone, texto: resposta.mensagem!, jidEnvio: conversa.jid_envio, iaTipo: tipo, assinatura: NOME_ASSINATURA_IA });
     await supabase.from("whatsapp_ia_simulacoes").insert({
       conversa_id: conversa.id, tipo, decisao: "enviar", mensagem: resposta.mensagem, motivo: resposta.motivoEquipe, chamar_equipe: resposta.chamarEquipe, enviada: true,
     });

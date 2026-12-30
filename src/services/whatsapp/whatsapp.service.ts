@@ -1,3 +1,4 @@
+import { assinarMensagem, nomeAssinaturaUsuario } from "./assinatura";
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -205,17 +206,21 @@ export async function enviarMensagem(input: {
     .eq("id", input.conversaId)
     .maybeSingle();
 
+  // Assina com o primeiro nome de quem está logado (regra do dono, 30/12).
+  const { data: usuario } = await supabase.from("usuarios").select("nome, cargo").eq("id", input.usuarioId).maybeSingle();
+  const texto = assinarMensagem(nomeAssinaturaUsuario(usuario), input.texto);
+
   const provider = await getActiveProvider();
   const resultado = await provider.enviarTexto(
     paraFormatoInternacionalBR(input.telefone),
-    input.texto,
+    texto,
     conversa?.jid_envio ?? undefined
   );
 
   await registrarLog({
     direcao: "saida",
     evento: "enviar_texto",
-    payload: { telefone: input.telefone, texto: input.texto, provider: provider.nome },
+    payload: { telefone: input.telefone, texto, provider: provider.nome },
     sucesso: resultado.enviado,
     erro: resultado.motivo,
   });
@@ -226,7 +231,7 @@ export async function enviarMensagem(input: {
       conversa_id: input.conversaId,
       direcao: "saida",
       tipo: "texto",
-      conteudo: input.texto,
+      conteudo: texto,
       status_entrega: resultado.enviado ? "enviado" : "erro",
       whatsapp_message_id: resultado.whatsappMessageId ?? null,
       enviado_por: input.usuarioId,
@@ -264,6 +269,8 @@ export async function enviarMensagemIA(input: {
   jidEnvio?: string | null;
   /** Régua do atendimento (responder/followup/encerrar) — é o que a régua usa pra saber em que etapa a conversa está. */
   iaTipo?: "responder" | "followup" | "encerrar" | null;
+  /** Nome na primeira linha ("*Aline:*"). Só pra mensagem de cliente; aviso pra equipe vai sem. */
+  assinatura?: string | null;
 }): Promise<WhatsappMensagem> {
   // Service Role — mesma razão da Fase 37/38: roda dentro do
   // processamento de webhook, sem sessão de usuário. Com o client de
@@ -271,12 +278,13 @@ export async function enviarMensagemIA(input: {
   // envio pelo WhatsApp já ter dado certo.
   const supabase = createAdminClient();
   const provider = await getActiveProvider();
-  const resultado = await provider.enviarTexto(paraFormatoInternacionalBR(input.telefone), input.texto, input.jidEnvio ?? undefined);
+  const texto = input.assinatura ? assinarMensagem(input.assinatura, input.texto) : input.texto;
+  const resultado = await provider.enviarTexto(paraFormatoInternacionalBR(input.telefone), texto, input.jidEnvio ?? undefined);
 
   await registrarLog({
     direcao: "saida",
     evento: "enviar_texto_ia",
-    payload: { telefone: input.telefone, texto: input.texto, provider: provider.nome },
+    payload: { telefone: input.telefone, texto, provider: provider.nome },
     sucesso: resultado.enviado,
     erro: resultado.motivo,
   });
@@ -287,7 +295,7 @@ export async function enviarMensagemIA(input: {
       conversa_id: input.conversaId,
       direcao: "saida",
       tipo: "texto",
-      conteudo: input.texto,
+      conteudo: texto,
       status_entrega: resultado.enviado ? "enviado" : "erro",
       whatsapp_message_id: resultado.whatsappMessageId ?? null,
       enviado_por_ia: true,

@@ -1,3 +1,4 @@
+import { NOME_ASSINATURA_IA } from "@/services/whatsapp/assinatura";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { paraFormatoInternacionalBR, paraFormatoLocalBR } from "@/utils/telefone";
 import { enviarMensagemIA } from "@/services/whatsapp/whatsapp.service";
@@ -115,7 +116,7 @@ async function tratarResposta(supabase: Admin, pendentes: Pendente[], conteudo: 
       await mandarPraEquipe(supabase, [remetenteInterno], "Não consegui montar a resposta pro cliente com segurança. Responde ele direto pela conversa, por favor.");
       return true;
     }
-    await enviarMensagemIA({ conversaId: conversa.id, telefone: conversa.telefone, texto: msg, jidEnvio: conversa.jid_envio, iaTipo: "responder" });
+    await enviarMensagemIA({ conversaId: conversa.id, telefone: conversa.telefone, texto: msg, jidEnvio: conversa.jid_envio, iaTipo: "responder", assinatura: NOME_ASSINATURA_IA });
     await supabase.from("whatsapp_ia_simulacoes").insert({
       conversa_id: conversa.id, tipo: "responder", decisao: "enviar", mensagem: msg, motivo: "resposta da equipe repassada", chamar_equipe: false, enviada: true,
     });
