@@ -1,3 +1,6 @@
+import type { LucideIcon } from "lucide-react";
+import { PackageCheck, Smartphone, TabletSmartphone, Tablet, Laptop, Watch, Headphones, SprayCan, Cable, Zap } from "lucide-react";
+
 /**
  * Mapa único de categoria → rótulo/ícone/link, usado em toda a loja
  * (navegação, home, rodapé, páginas de categoria) — muda aqui, muda em
@@ -30,6 +33,16 @@ export const CATEGORIAS_LOJA = [
   { valor: "acessorio", label: "Acessórios", emoji: "🔌" },
   { valor: "eletronicos_mobilidade", label: "Eletrônicos e Mobilidade", emoji: "🤖" },
 ] as const;
+
+/** Ícone de linha de cada categoria — mesmo conjunto na home, no menu e no menu do celular. */
+export const ICONE_CATEGORIA: Record<string, LucideIcon> = {
+  iphone_lacrado: PackageCheck, iphone: Smartphone, android_tablet: TabletSmartphone, ipad: Tablet, mac: Laptop,
+  apple_watch: Watch, audio: Headphones, perfume: SprayCan, acessorio: Cable, eletronicos_mobilidade: Zap,
+};
+
+export function iconeCategoria(valor: string): LucideIcon {
+  return ICONE_CATEGORIA[valor] ?? Smartphone;
+}
 
 /** Link de cada categoria — as duas especiais têm `href` próprio; as demais usam a página genérica. */
 export function hrefCategoria(valor: string): string {

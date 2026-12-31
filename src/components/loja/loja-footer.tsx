@@ -9,7 +9,7 @@ export function LojaFooter() {
   const [logoFalhou, setLogoFalhou] = useState(false);
 
   return (
-    <footer className="mt-20 border-t border-black/[0.06] bg-[#FAFBFC]">
+    <footer className="mt-12 border-t border-black/[0.06] bg-[#FAFBFC] sm:mt-16">
       <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-12 sm:grid-cols-4">
         <div className="col-span-2 sm:col-span-1">
           {logoFalhou ? (
@@ -35,21 +35,21 @@ export function LojaFooter() {
             onClick={() => void import("./loja-tracking-provider").then(({ rastrearContact }) => rastrearContact())}
             className="flex items-center gap-1.5 text-sm text-foreground/80 hover:text-primary"
           >
-            <MessageCircle className="h-3.5 w-3.5" />WhatsApp
+            <MessageCircle className="h-3.5 w-3.5" aria-hidden />WhatsApp
           </a>
           <Link href="/loja/entrega" className="mt-2 flex items-center gap-1.5 text-sm text-foreground/80 hover:text-primary">
-            <Handshake className="h-3.5 w-3.5" />Entrega em mãos
+            <Handshake className="h-3.5 w-3.5" aria-hidden />Entrega em mãos
           </Link>
         </div>
         <div>
           <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Assistência</p>
           <Link href="/consultar-os" className="flex items-center gap-1.5 text-sm text-foreground/80 hover:text-primary">
-            <MapPin className="h-3.5 w-3.5" />Acompanhar OS
+            <MapPin className="h-3.5 w-3.5" aria-hidden />Acompanhar OS
           </Link>
         </div>
       </div>
       <div className="border-t border-black/[0.06] py-4 text-center text-xs text-muted-foreground">
-        Neotec Araguari — todos os direitos reservados
+        © Neotec Araguari. Todos os direitos reservados.
       </div>
     </footer>
   );
