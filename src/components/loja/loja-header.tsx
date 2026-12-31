@@ -36,7 +36,7 @@ export function LojaHeader() {
   return (
     <header className="sticky top-0 z-30 border-b border-black/[0.06] bg-white/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
-        <div className="flex min-w-0 items-center gap-6 xl:gap-8">
+        <div className="flex min-w-0 items-center gap-6">
           <Link href="/loja" className="flex shrink-0 items-center gap-2 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-label="Neotec, página inicial">
             {logoFalhou ? (
               <>
@@ -56,7 +56,7 @@ export function LojaHeader() {
             )}
           </Link>
 
-          <nav aria-label="Categorias" className="hidden min-w-0 items-center gap-5 lg:flex">
+          <nav aria-label="Categorias" className="hidden min-w-0 items-center gap-5 lg:flex xl:gap-4">
             <Link href="/loja/encontre-seu-iphone" className={`${linkNav} flex items-center gap-1 font-semibold text-primary`}>
               <Sparkles className="h-3.5 w-3.5" aria-hidden />Encontre seu iPhone ideal
             </Link>
