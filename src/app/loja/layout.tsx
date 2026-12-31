@@ -37,12 +37,18 @@ export default async function LojaLayout({ children }: { children: ReactNode }) 
       <ComparadorProvider>
         <FavoritosProvider>
           <VistosRecentesProvider>
-            <div className="flex min-h-screen flex-col bg-white">
+            <div className="loja flex min-h-screen flex-col bg-white">
+              <a
+                href="#conteudo"
+                className="sr-only z-50 rounded-full bg-foreground px-4 py-2 text-sm font-medium text-white focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
+              >
+                Pular para o conteúdo
+              </a>
               <MetaPixelScript />
               <LojaTrackingProvider />
               <BarraTopoRotativa itens={barraTopoItens} />
               <LojaHeader />
-              <main className="flex-1">{children}</main>
+              <main id="conteudo" tabIndex={-1} className="flex-1 outline-none">{children}</main>
               <LojaFooter />
               <BarraComparacao />
               <BotaoWhatsappFlutuante />

@@ -41,8 +41,8 @@ export function BuscaLoja() {
 
   if (!aberto) {
     return (
-      <button type="button" onClick={abrir} className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-secondary" title="Buscar">
-        <Search className="h-5 w-5 text-foreground" />
+      <button type="button" onClick={abrir} className="flex h-10 w-10 items-center justify-center rounded-full outline-none transition-colors hover:bg-secondary focus-visible:ring-2 focus-visible:ring-primary" title="Buscar" aria-label="Buscar produtos">
+        <Search className="h-5 w-5 text-foreground" aria-hidden />
       </button>
     );
   }
@@ -50,25 +50,29 @@ export function BuscaLoja() {
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-white/95 backdrop-blur-sm">
       <div className="mx-auto flex w-full max-w-2xl items-center gap-3 px-4 pt-6">
-        <Search className="h-5 w-5 shrink-0 text-muted-foreground" />
+        <Search className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
         <input
+          type="search"
+          aria-label="Buscar produtos"
+          autoComplete="off"
+          enterKeyHint="search"
           ref={inputRef}
           value={termo}
           onChange={(e) => setTermo(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && fechar()}
-          placeholder="Buscar iPhone, iPad, acessório..."
+          placeholder="Buscar iPhone, iPad, acessório…"
           className="flex-1 border-none bg-transparent text-lg text-foreground outline-none placeholder:text-muted-foreground"
         />
-        <button type="button" onClick={fechar} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-secondary">
-          <X className="h-5 w-5" />
+        <button type="button" onClick={fechar} aria-label="Fechar busca" className="flex h-9 w-9 items-center justify-center rounded-full outline-none hover:bg-secondary focus-visible:ring-2 focus-visible:ring-primary">
+          <X className="h-5 w-5" aria-hidden />
         </button>
       </div>
 
-      <div className="mx-auto mt-6 w-full max-w-2xl flex-1 overflow-y-auto px-4">
-        {buscando && <p className="text-center text-sm text-muted-foreground">Buscando...</p>}
+      <div className="mx-auto mt-6 w-full max-w-2xl flex-1 overflow-y-auto overscroll-contain px-4" aria-live="polite">
+        {buscando && <p className="text-center text-sm text-muted-foreground">Buscando…</p>}
 
         {!buscando && termo.length >= 2 && resultados.length === 0 && (
-          <p className="text-center text-sm text-muted-foreground">Nenhum produto encontrado pra "{termo}".</p>
+          <p className="text-center text-sm text-muted-foreground">Nenhum produto encontrado pra “{termo}”. Tente o modelo, como “iPhone 13”.</p>
         )}
 
         <div className="flex flex-col gap-1">

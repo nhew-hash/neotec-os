@@ -181,3 +181,21 @@
 }
 .funil-entrada { animation: funil-entrada 0.35s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .funil-entrada { animation: none; } }
+
+/* Loja virtual (/loja): toque sem atraso no celular, sem o flash azul do
+   Android, títulos sem palavra sozinha na última linha e menos movimento
+   pra quem pediu isso no aparelho. */
+.loja a, .loja button, .loja summary, .loja [role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.loja h1, .loja h2, .loja h3 { text-wrap: balance; }
+.loja p { text-wrap: pretty; }
+@media (prefers-reduced-motion: reduce) {
+  .loja *, .loja *::before, .loja *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
