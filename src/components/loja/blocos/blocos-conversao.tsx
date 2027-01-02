@@ -115,7 +115,7 @@ export function BlocoComparacao({ secao }: { secao: HomeSecao }) {
 }
 
 const DUVIDAS_PADRAO: [string, string][] = [
-  ["Como funciona o iPhone no boleto?", `Você escolhe o modelo, dá uma entrada a partir de ${formatarReais(ENTRADA_MINIMA_BOLETO)} (ou seu iPhone usado) e paga o restante mês a mês no boleto, sem usar o cartão. As parcelas começam em ${formatarReais(PARCELA_MINIMA_BOLETO)}/mês e a análise é feita pelo WhatsApp, com resultado no mesmo dia.`],
+  ["Como funciona o iPhone no boleto?", `É pra iPhone seminovo revisado: você escolhe o modelo, dá uma entrada a partir de ${formatarReais(ENTRADA_MINIMA_BOLETO)} (ou seu iPhone usado) e paga o restante mês a mês no boleto, sem usar o cartão. As parcelas começam em ${formatarReais(PARCELA_MINIMA_BOLETO)}/mês e a análise é feita pelo WhatsApp, com resultado no mesmo dia.`],
   ["Posso parcelar no cartão?", "Sim, em até 12x sem juros. Acima disso, com as taxas da maquininha. No Pix você paga o menor preço."],
   ["Meu iPhone usado entra no pagamento?", "Entra. A avaliação é feita na loja e o valor vira entrada ou desconto no novo."],
   ["Os aparelhos têm garantia?", "Sim. Todo aparelho sai com garantia Neotec, revisado pela nossa assistência técnica."],
