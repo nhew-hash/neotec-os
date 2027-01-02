@@ -30,35 +30,41 @@ function descreverResultado(r: { resultado: string; detalhe?: string }) {
 export function ColarLista({ fontes }: { fontes: FonteImportacao[] }) {
   const router = useRouter();
   const ativas = fontes.filter((f) => f.ativo && f.fornecedor !== "desconhecido");
-  const [fonteId, setFonteId] = useState(ativas[0]?.id ?? "");
+  // Realeza primeiro: é o fornecedor que o dono cola todo dia (02/01/2027).
+  const padrao = ativas.find((f) => f.fornecedor === "realeza") ?? ativas[0];
+  const [fonteId, setFonteId] = useState(padrao?.id ?? "");
   const [texto, setTexto] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [linhas, setLinhas] = useState<string[]>([]);
   const [pending, startTransition] = useTransition();
 
   function enviar() {
     setMsg(null);
+    setLinhas([]);
     startTransition(async () => {
       const r = await colarListaAction(fonteId, texto);
       if (!r.success) return setMsg(r.error);
-      setMsg(descreverResultado(r.data));
-      if (r.data.resultado === "lista_aplicada") setTexto("");
+      setMsg(r.data.total === 1 ? descreverResultado(r.data.resultados[0]) : `${r.data.aplicadas} de ${r.data.total} listas aplicadas.`);
+      if (r.data.total > 1) setLinhas(r.data.resultados.map((x, i) => `Lista ${i + 1}: ${descreverResultado(x)}`));
+      if (r.data.aplicadas === r.data.total) setTexto("");
       router.refresh();
     });
   }
 
   return (
     <Card>
-      <CardHeader><CardTitle>Colar lista manualmente</CardTitle></CardHeader>
+      <CardHeader><CardTitle>Colar listas manualmente</CardTitle></CardHeader>
       <CardContent className="flex flex-col gap-2 text-sm">
-        <p className="text-muted-foreground">Se uma lista não entrou sozinha, copie o texto no WhatsApp e cole aqui. Ela passa pelas mesmas regras da importação automática.</p>
+        <p className="text-muted-foreground">Se uma lista não entrou sozinha, copie no WhatsApp e cole aqui. Dá pra colar várias de uma vez: no WhatsApp, segure uma mensagem, marque as outras listas, toque em Copiar e cole tudo aqui. Cada lista entra separada, com as mesmas regras da importação automática. Também dá pra separar à mão com uma linha só com ---.</p>
         <select value={fonteId} onChange={(e) => setFonteId(e.target.value)} className="h-10 w-full max-w-sm rounded-md border border-input bg-background px-3 text-sm" aria-label="Fornecedor">
           {ativas.map((f) => (
             <option key={f.id} value={f.id}>{f.fornecedor} · {f.nome_grupo ?? f.grupo_id}</option>
           ))}
         </select>
-        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={8} placeholder="Cole aqui o texto da lista" className="w-full rounded-md border border-input bg-background p-3 font-mono text-xs" />
-        <Button size="sm" className="w-fit" disabled={pending || !fonteId || texto.trim().length < 10} onClick={enviar}>{pending ? "Processando..." : "Importar lista"}</Button>
+        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={8} placeholder="Cole aqui uma ou várias listas" className="w-full rounded-md border border-input bg-background p-3 font-mono text-xs" />
+        <Button size="sm" className="w-fit" disabled={pending || !fonteId || texto.trim().length < 10} onClick={enviar}>{pending ? "Processando..." : "Importar listas"}</Button>
         {msg && <p className="text-muted-foreground">{msg}</p>}
+        {linhas.length > 0 && <ul className="text-xs text-muted-foreground">{linhas.map((l) => <li key={l}>{l}</li>)}</ul>}
       </CardContent>
     </Card>
   );
