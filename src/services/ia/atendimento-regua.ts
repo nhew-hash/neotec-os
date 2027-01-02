@@ -76,7 +76,8 @@ export interface ConfigRegua {
 
 export const CONFIG_REGUA_PADRAO: ConfigRegua = {
   esperaMinutos: 1,
-  esperaComEquipeMinutos: 2,
+  // Regra do dono, 02/01/2027: a Julya respondeu, a IA fica quieta 30 min.
+  esperaComEquipeMinutos: 30,
   horaInicio: 9,
   horaFim: 20,
   horaFimSabado: 14,
