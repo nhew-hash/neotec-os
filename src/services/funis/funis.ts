@@ -244,7 +244,7 @@ export function mensagemWhatsapp(l: RespostasFunil, nome: string, tabela: Modelo
       ...(m ? [`Condição da tabela: ${condicaoPlano(m)}/mês`] : []),
       ...(r.cidade?.trim() ? [`Cidade: ${r.cidade.trim()}`] : []),
       "",
-      "Quero fazer minha análise.",
+      "Quero fechar o plano mensal.",
     ].join("\n");
   }
   if (l.funil === "quero_meu_iphone") {

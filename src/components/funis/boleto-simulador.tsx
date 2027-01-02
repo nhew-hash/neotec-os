@@ -223,7 +223,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
               Seu próximo iPhone está mais perto do que você imagina!
             </h1>
             <p className="funil-entrada mt-4 max-w-xl text-base text-white/75 sm:text-lg">
-              Conquiste seu iPhone pagando por mês, com caução a partir de {formatarReais(CAUCAO_MINIMO_PLANO)}. Todos os aparelhos do plano são seminovos, testados e revisados pela nossa assistência. A análise é feita pelo WhatsApp, sem sair de casa, e na loja você vem só para fechar e pegar o aparelho.
+              Conquiste seu iPhone pagando por mês, com caução a partir de {formatarReais(CAUCAO_MINIMO_PLANO)}. Todos os aparelhos do plano são seminovos, testados e revisados pela nossa assistência. Sem análise de crédito: tendo o caução, você combina pelo WhatsApp e vem na loja só para fechar e pegar o aparelho.
             </p>
             <p className="funil-entrada mt-5 inline-flex items-center gap-2 text-sm text-white/80">
               <BadgeCheck className="h-5 w-5 text-[#8EDB2C]" aria-hidden /><strong className="text-white">{APARELHOS_ENTREGUES}</strong> aparelhos entregues
@@ -334,13 +334,13 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
                 </div>
               )}
               <p className="text-base text-slate-700">
-                Perfeito! Recebemos suas informações. Chame a gente no WhatsApp: fazemos a sua análise por lá e o resultado sai no mesmo dia.
+                Perfeito! Recebemos suas informações. Chame a gente no WhatsApp pra combinar o dia de vir na loja fechar o seu plano.
               </p>
               <a href={concluido.whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={() => cliqueWhatsapp("agendar")}
                 className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-5 py-3 text-center text-base font-bold text-white shadow-[0_12px_30px_-12px_rgba(37,211,102,0.9)] transition hover:brightness-105">
-                <MessageCircle className="h-5 w-5 shrink-0" aria-hidden />FAZER MINHA ANÁLISE PELO WHATSAPP
+                <MessageCircle className="h-5 w-5 shrink-0" aria-hidden />CHAMAR NO WHATSAPP
               </a>
-              <p className="text-xs text-slate-500">Valores de referência. A condição final sai na análise pelo WhatsApp, com a sua autorização — enviar o formulário não significa aprovação.</p>
+              <p className="text-xs text-slate-500">Valores da tabela da loja. Você confirma tudo com a gente pelo WhatsApp e fecha na loja; enviar o formulário não fecha nada.</p>
             </div>
           ) : semCaucao ? (
             <div className="funil-entrada flex flex-col gap-4">
@@ -478,7 +478,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
                   <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
                     <input type="checkbox" checked={consentimento} onChange={(e) => setConsentimento(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#0B6FD8]" />
                     <span>
-                      Concordo que a Neotec use meu nome, WhatsApp e estas respostas somente para entrar em contato sobre este atendimento (LGPD). Não pedimos CPF nem documentos aqui; a análise é feita pelo WhatsApp, com a sua autorização, o aparelho usado é avaliado na loja, e enviar este formulário não significa aprovação.
+                      Concordo que a Neotec use meu nome, WhatsApp e estas respostas somente para entrar em contato sobre este atendimento (LGPD). Não pedimos CPF nem documentos aqui; o aparelho usado é avaliado na loja, e enviar este formulário não fecha nada.
                     </span>
                   </label>
                 </>
@@ -508,7 +508,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
         </div>
 
         <p className="mt-4 flex items-start justify-center gap-2 text-center text-sm text-slate-600">
-          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#0B6FD8]" aria-hidden />A análise de crédito é feita pelo WhatsApp, com a sua autorização. O iPhone usado é avaliado na loja.
+          <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#0B6FD8]" aria-hidden />Sem análise de crédito. O iPhone usado é avaliado na loja.
         </p>
         <p className="mt-2 flex items-center justify-center gap-1.5 text-center text-xs text-slate-500"><ShieldCheck className="h-3.5 w-3.5" aria-hidden />Seus dados são usados só para este atendimento.</p>
       </section>
@@ -520,7 +520,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
         <ol className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             ["Simule aqui", "Escolha o modelo e veja a parcela a partir de quanto fica."],
-            ["Análise pelo WhatsApp", "Suas respostas já vão na mensagem. Com a sua autorização, o resultado sai no mesmo dia."],
+            ["Combine pelo WhatsApp", "Suas respostas já vão na mensagem. Sem análise de crédito: tendo o caução, é só combinar o dia."],
             ["Fecha na loja", `Você vem só pra fechar e pegar o aparelho. Seu usado é avaliado aqui. Caução a partir de ${formatarReais(CAUCAO_MINIMO_PLANO)}.`],
             ["Pagamento mensal", "Fechou o plano, você paga mês a mês no boleto, sem usar o cartão."],
           ].map(([t, d], i) => (
@@ -541,7 +541,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
             ["Preciso ter cartão de crédito?", "Não. O pagamento é mensal, no boleto, sem usar o limite do cartão."],
             ["Qual é o caução?", `A partir de ${formatarReais(CAUCAO_MINIMO_PLANO)}. Cada modelo tem o seu caução, que aparece quando você escolhe o iPhone. Seu iPhone usado também pode entrar no caução, depois de avaliado na loja.`],
             ["Tem iPhone lacrado nesse plano?", "Não. No plano mensal todos os aparelhos são seminovos, testados e revisados pela nossa assistência, com qualidade Neotec. Lacrado sai à vista ou no cartão."],
-            ["Como é a análise?", "Pelo WhatsApp, com a sua autorização, e o resultado sai no mesmo dia. Aqui no site a gente não pede CPF nem documentos."],
+            ["Tem análise de crédito?", "Não. Tendo o caução, já dá certo. Aqui no site a gente não pede CPF nem documentos."],
             ["Os aparelhos têm garantia?", "Sim. Todo aparelho sai com garantia Neotec, revisado pela nossa assistência técnica."],
             ["Precisa de consulta ao SPC?", "Na locação, não. Onde fica a loja: Araguari - MG. Você vem só para fechar e pegar o aparelho."],
           ].map(([q, a]) => (
@@ -561,7 +561,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
       {/* WhatsApp sempre visível */}
       <a href={concluido?.whatsappUrl ?? linkRapido} target="_blank" rel="noopener noreferrer" onClick={() => cliqueWhatsapp(concluido ? "agendar" : "rapido")}
         className="fixed bottom-4 left-4 right-4 z-40 flex h-14 items-center justify-center gap-2 rounded-2xl bg-[#25D366] text-base font-bold text-white shadow-[0_14px_34px_-10px_rgba(37,211,102,0.85)] sm:left-auto sm:w-auto sm:px-6">
-        <MessageCircle className="h-5 w-5" aria-hidden />{concluido ? "Fazer minha análise" : "Falar no WhatsApp"}
+        <MessageCircle className="h-5 w-5" aria-hidden />{concluido ? "Chamar no WhatsApp" : "Falar no WhatsApp"}
       </a>
     </div>
   );
