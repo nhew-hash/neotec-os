@@ -198,7 +198,7 @@ describe("resposta da IA", () => {
     expect(sistema).toMatch(/Não olhe o estoque pra calcular nem pra conferir o plano/);
     expect(sistema).toMatch(/chame sempre de caução/);
     // regra do dono (02/01/2027): sem modelo, "caução a partir de R$ 600"; com modelo, o caução e a parcela dele
-    expect(sistema).toMatch(/caução é a partir de R\$ 600/);
+    expect(sistema).toMatch(/caução é a partir de R\$ 400/);
     expect(sistema).toMatch(/seminovos, testados e revisados/);
     expect(sistema).toMatch(/diga o caução e a parcela DAQUELE modelo na tabela/);
     expect(sistema).toMatch(/caução que o cliente disse que tem não alcança o modelo/);

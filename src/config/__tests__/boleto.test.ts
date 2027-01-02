@@ -58,10 +58,10 @@ describe("caução no simulador (regra do dono, 02/01/2027)", () => {
     expect(caucaoNaoAlcanca({ entrada: "300", temUsado: true, modeloDesejado: "iphone_17_pro_max" }, tabela)).toBeNull();
     expect(caucaoNaoAlcanca({ entrada: "300", temUsado: false, modeloDesejado: "outro" }, tabela)).toBeNull();
   });
-  it("requisito: caução do modelo; sem modelo, a partir de R$ 600", () => {
+  it("requisito: caução do modelo; sem modelo, a partir de R$ 400", () => {
     expect(boletoAtendeRequisito({ entrada: "400", temUsado: false, modeloDesejado: "iphone_11" }, tabela)).toBe(true);
-    expect(boletoAtendeRequisito({ entrada: "500", temUsado: false, modeloDesejado: "outro" }, tabela)).toBe(false);
-    expect(boletoAtendeRequisito({ entrada: "600", temUsado: false, modeloDesejado: "outro" }, tabela)).toBe(true);
+    expect(boletoAtendeRequisito({ entrada: "300", temUsado: false, modeloDesejado: "outro" }, tabela)).toBe(false);
+    expect(boletoAtendeRequisito({ entrada: "400", temUsado: false, modeloDesejado: "outro" }, tabela)).toBe(true);
     expect(valorCaucao("1500_1999")).toBe(1500); // leads antigos
     expect(rotuloCaucao("1600")).toBe("R$ 1.600");
     expect(rotuloModeloBoleto("iphone_15_pro_max")).toBe("iPhone 15 Pro Max");

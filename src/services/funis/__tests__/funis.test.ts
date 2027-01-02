@@ -4,13 +4,13 @@ import { leadFunilSchema } from "../funis.schema";
 
 const EVENT_ID = "6f1b7a2e-4c1d-4d8a-9b0e-2f3c4d5e6f70";
 
-describe("regra dos R$ 600 (iPhone no boleto)", () => {
-  it("sem iPhone usado e sem modelo da tabela: precisa de caução mínimo de R$ 600", () => {
+describe("regra dos R$ 400 (iPhone no boleto)", () => {
+  it("sem iPhone usado e sem modelo da tabela: precisa de caução mínimo de R$ 400", () => {
     expect(boletoAtendeRequisito({ entrada: "ate_599", temUsado: false })).toBe(false);
     expect(boletoAtendeRequisito({ entrada: "600_999", temUsado: false })).toBe(true);
     expect(boletoAtendeRequisito({ entrada: "3000_mais", temUsado: false })).toBe(true);
   });
-  it("com iPhone usado: entra mesmo com menos de R$ 600, mas precisa do modelo", () => {
+  it("com iPhone usado: entra mesmo com menos de R$ 400, mas precisa do modelo", () => {
     expect(boletoAtendeRequisito({ entrada: "ate_599", temUsado: true, modeloUsado: "iPhone 12 Pro Max 128 GB" })).toBe(true);
     expect(boletoAtendeRequisito({ entrada: "ate_599", temUsado: true, modeloUsado: "  " })).toBe(false);
     expect(boletoAtendeRequisito({ entrada: "ate_599", temUsado: true })).toBe(false);

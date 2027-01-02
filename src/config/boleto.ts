@@ -13,10 +13,10 @@
 
 /**
  * Caução mínimo pra ter um iPhone no plano, dito quando o modelo ainda não
- * é conhecido ("caução a partir de R$ 600"). Regra do dono: com o modelo
+ * é conhecido ("caução a partir de R$ 400", o do iPhone 11; decisão do dono em 02/01/2027). Regra do dono: com o modelo
  * escolhido, mostra o caução DAQUELE modelo, nunca este número.
  */
-export const CAUCAO_MINIMO_PLANO = 600;
+export const CAUCAO_MINIMO_PLANO = 400;
 
 export interface ModeloPlano {
   /** Chave estável: "iphone_13_pro_max". */

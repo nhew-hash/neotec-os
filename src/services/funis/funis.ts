@@ -148,7 +148,7 @@ export const MENSAGEM_SEM_REQUISITO_BOLETO =
 
 /**
  * Caução do modelo escolhido (tabela do Crediário) quando ele está na tabela;
- * senão o mínimo de R$ 600. Regra do dono (02/01/2027).
+ * senão o mínimo (R$ 400, o do iPhone 11). Regra do dono (02/01/2027).
  */
 export function caucaoNecessario(modeloDesejado: string | null | undefined, tabela: ModeloPlano[] = []): number {
   return modeloPlano(tabela, modeloDesejado)?.caucao ?? CAUCAO_MINIMO_PLANO;
