@@ -130,6 +130,18 @@ export function SecaoConfigForm({ tipo, configuracao, onChange }: SecaoConfigFor
         </div>
       );
 
+    case "faixa_beneficios":
+    case "simulador_boleto":
+    case "como_funciona":
+    case "comparacao":
+    case "duvidas":
+      return (
+        <div className="flex flex-col gap-2">
+          <Input placeholder="Título (deixe vazio para o texto padrão)" defaultValue={(config.titulo as string) ?? ""} onBlur={(e) => atualizar("titulo", e.target.value)} />
+          <p className="text-xs text-muted-foreground">Valores do boleto (parcela por modelo e entrada mínima) vêm da tabela central do boleto.</p>
+        </div>
+      );
+
     default:
       return null;
   }

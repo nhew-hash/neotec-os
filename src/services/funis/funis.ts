@@ -5,6 +5,8 @@
  * action que grava o lead (servidor), pra as duas aplicarem a MESMA regra.
  */
 
+import { MODELOS_BOLETO_TABELA, modeloBoleto, formatarReais } from "@/config/boleto";
+
 export type FunilId = "iphone_boleto" | "quero_meu_iphone" | "troque_seu_iphone";
 
 export interface Opcao { valor: string; rotulo: string }
@@ -23,16 +25,15 @@ export const ENTRADA_BOLETO: Opcao[] = [
 ];
 
 export const MENSAL_BOLETO: Opcao[] = [
-  op("ate_200", "Até R$ 200"),
-  op("200_300", "R$ 200 a R$ 300"),
   op("300_400", "R$ 300 a R$ 400"),
   op("400_500", "R$ 400 a R$ 500"),
-  op("acima_500", "Acima de R$ 500"),
+  op("500_700", "R$ 500 a R$ 700"),
+  op("acima_700", "Acima de R$ 700"),
 ];
 
 export const MODELOS_BOLETO: Opcao[] = [
-  op("iphone_13", "iPhone 13"), op("iphone_14", "iPhone 14"), op("iphone_15", "iPhone 15"),
-  op("iphone_16", "iPhone 16"), op("iphone_17", "iPhone 17"), op("outro", "Outro modelo"),
+  ...MODELOS_BOLETO_TABELA.map((x) => op(x.valor, x.rotulo)),
+  op("outro", "Outro modelo"),
 ];
 
 export const OBJETIVO_QUERO: Opcao[] = [
@@ -93,6 +94,7 @@ export interface RespostasBoleto {
   modeloUsado?: string;
   mensal: string;
   modeloDesejado: string;
+  cidade?: string;
 }
 
 export interface RespostasQuero {
@@ -182,6 +184,8 @@ export function mensagemWhatsapp(l: RespostasFunil, nome: string): string {
       `Modelo do usado: ${r.temUsado ? r.modeloUsado?.trim() || "—" : "—"}`,
       `Valor mensal disponível: ${rotuloDe(MENSAL_BOLETO, r.mensal)}`,
       `Modelo desejado: ${rotuloDe(MODELOS_BOLETO, r.modeloDesejado)}`,
+      ...(modeloBoleto(r.modeloDesejado) ? [`Parcela anunciada: a partir de ${formatarReais(modeloBoleto(r.modeloDesejado)!.aPartirDe)}/mês`] : []),
+      ...(r.cidade?.trim() ? [`Cidade: ${r.cidade.trim()}`] : []),
       "",
       "Quero fazer minha análise.",
     ].join("\n");
@@ -234,4 +238,34 @@ export function tituloCardCrm(l: RespostasFunil, nome: string): string {
     : l.funil === "quero_meu_iphone" ? rotuloDe(MODELOS_QUERO, l.respostas.modeloDesejado)
     : rotuloDe(MODELOS_TROCA, l.respostas.modeloDesejado);
   return `${NOME_FUNIL[l.funil]} · ${modelo} · ${nome}`;
+}
+
+// ---------------------------------------------------------------- painel
+
+export const STATUS_LEAD = [
+  { valor: "novo", rotulo: "Novo" },
+  { valor: "qualificado", rotulo: "Qualificado" },
+  { valor: "aguardando_contato", rotulo: "Aguardando contato" },
+  { valor: "visita_agendada", rotulo: "Visita agendada" },
+  { valor: "compareceu", rotulo: "Compareceu" },
+  { valor: "negociacao", rotulo: "Negociação" },
+  { valor: "venda", rotulo: "Venda" },
+  { valor: "perdido", rotulo: "Perdido" },
+] as const;
+
+export type StatusLead = (typeof STATUS_LEAD)[number]["valor"];
+
+export function statusLeadValido(s: string): s is StatusLead {
+  return STATUS_LEAD.some((x) => x.valor === s);
+}
+
+/** Respostas em pares "pergunta: resposta" (mesmo texto da mensagem do WhatsApp). */
+export function resumoRespostas(l: RespostasFunil): string[] {
+  try {
+    return mensagemWhatsapp(l, "")
+      .split("\n")
+      .filter((linha) => linha.includes(": ") && !linha.startsWith("Nome:"));
+  } catch {
+    return [];
+  }
 }

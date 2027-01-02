@@ -7,6 +7,7 @@ import { useComparador, MAX_COMPARACAO_ITENS } from "./comparador-context";
 import { useFavoritos } from "./favoritos-context";
 import { BadgesProduto, PrecoComEconomia } from "./badges-e-economia";
 import type { ProdutoLoja } from "@/types";
+import { formatarReais, modeloBoletoPorNome } from "@/config/boleto";
 import { Button } from "@/components/ui/button";
 
 interface ProdutoCardProps {
@@ -16,6 +17,8 @@ interface ProdutoCardProps {
 }
 
 export function ProdutoCard({ produto, maisVendido, ultimasUnidades }: ProdutoCardProps) {
+  // iPhone da tabela do boleto (lacrado ou seminovo) mostra a parcela mensal "a partir de".
+  const boleto = produto.categoria === "iphone" || produto.categoria === "iphone_lacrado" ? modeloBoletoPorNome(produto.nome) : null;
   const { idsSelecionados, alternar, estaSelecionado } = useComparador();
   const { ehFavorito, alternar: alternarFavorito } = useFavoritos();
   const selecionado = estaSelecionado(produto.id);
@@ -84,6 +87,11 @@ export function ProdutoCard({ produto, maisVendido, ultimasUnidades }: ProdutoCa
               {/* Antes: "12x de" = preço do Pix ÷ 12, que não batia com a parcela real
                   do cartão mostrada no produto (taxas da maquininha). */}
               <span className="text-xs text-muted-foreground">ou em até 12x no cartão</span>
+              {boleto && (
+                <span className="mt-0.5 w-fit rounded-md bg-[#8EDB2C]/20 px-1.5 py-0.5 text-[11px] font-semibold text-[#2f6b05]">
+                  ou {formatarReais(boleto.aPartirDe)}/mês no boleto
+                </span>
+              )}
             </>
           )}
         </div>
