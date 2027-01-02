@@ -173,3 +173,11 @@
 .neotec-scroll-x::-webkit-scrollbar {
   display: none;
 }
+
+/* Funis de captação (Fase 282): entrada suave de cada etapa do formulário. */
+@keyframes funil-entrada {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.funil-entrada { animation: funil-entrada 0.35s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .funil-entrada { animation: none; } }

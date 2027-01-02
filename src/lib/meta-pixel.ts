@@ -179,3 +179,23 @@ export function obterFbcFbp(fbclid: string | null): { fbc: string | null; fbp: s
   }
   return { fbc: fbcCookie, fbp: fbpCookie };
 }
+
+// --- Funis de captação (Fase 282) --------------------------------------
+
+/** Lead com eventID — o mesmo id vai pra Conversions API no servidor (deduplicação). */
+export function metaPixelLeadComId(input: { contentName: string; qualificado: boolean }, eventId: string) {
+  fbq("track", "Lead", { content_name: input.contentName, lead_qualificado: input.qualificado }, { eventID: eventId });
+}
+
+export function metaPixelCompleteRegistration(input: { contentName: string }, eventId: string) {
+  fbq("track", "CompleteRegistration", { content_name: input.contentName, status: true }, { eventID: `${eventId}-cr` });
+}
+
+export function metaPixelViewContentPagina(contentName: string) {
+  fbq("track", "ViewContent", { content_name: contentName, content_type: "funil" });
+}
+
+/** Eventos personalizados do funil (início do formulário, WhatsApp, agendamento...). */
+export function metaPixelCustom(nome: string, params?: Record<string, unknown>) {
+  fbq("trackCustom", nome, params);
+}
