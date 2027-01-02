@@ -45,7 +45,7 @@ export function ProdutoPdpCliente({
     setFotosAtuais(fotos ?? []);
   }
 
-  const boleto = produto.categoria === "iphone" || produto.categoria === "iphone_lacrado" ? modeloBoletoPorNome(produto.nome) : null;
+  const boleto = produto.categoria === "iphone" ? modeloBoletoPorNome(produto.nome) : null;
 
   return (
     <div className="grid grid-cols-1 gap-10 lg:grid-cols-2">
@@ -66,7 +66,7 @@ export function ProdutoPdpCliente({
           <Link href={`/iphone-boleto?modelo=${boleto.valor}`}
             className="group flex items-center justify-between gap-3 rounded-2xl bg-[#0E2A47] p-4 text-white transition hover:brightness-110">
             <span>
-              <span className="block text-xs font-bold uppercase tracking-wider text-[#8EDB2C]">iPhone no boleto</span>
+              <span className="block text-xs font-bold uppercase tracking-wider text-[#8EDB2C]">Seminovo no boleto</span>
               <span className="block font-semibold">a partir de {formatarReais(boleto.aPartirDe)}/mês</span>
               <span className="block text-xs text-white/70">+ entrada a partir de {formatarReais(ENTRADA_MINIMA_BOLETO)} · sem usar o cartão</span>
             </span>

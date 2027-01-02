@@ -18,7 +18,7 @@ interface ProdutoCardProps {
 
 export function ProdutoCard({ produto, maisVendido, ultimasUnidades }: ProdutoCardProps) {
   // iPhone da tabela do boleto (lacrado ou seminovo) mostra a parcela mensal "a partir de".
-  const boleto = produto.categoria === "iphone" || produto.categoria === "iphone_lacrado" ? modeloBoletoPorNome(produto.nome) : null;
+  const boleto = produto.categoria === "iphone" ? modeloBoletoPorNome(produto.nome) : null;
   const { idsSelecionados, alternar, estaSelecionado } = useComparador();
   const { ehFavorito, alternar: alternarFavorito } = useFavoritos();
   const selecionado = estaSelecionado(produto.id);

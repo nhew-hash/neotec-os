@@ -185,7 +185,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
     <div className="min-h-screen bg-slate-50 pb-28 text-slate-900">
       {/* Topo */}
       <div className="bg-gradient-to-r from-[#8EDB2C] to-[#6cc21a] py-2 text-center text-xs font-bold tracking-wide text-[#0E2A47] sm:text-sm">
-        iPhone no boleto · entrada a partir de {formatarReais(ENTRADA_MINIMA_BOLETO)}
+        iPhone seminovo no boleto · entrada a partir de {formatarReais(ENTRADA_MINIMA_BOLETO)}
       </div>
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0E2A47]/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
