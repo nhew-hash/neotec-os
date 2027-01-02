@@ -334,7 +334,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
                 </div>
               )}
               <p className="text-base text-slate-700">
-                Perfeito! Recebemos suas informações. Chame a gente no WhatsApp pra combinar o dia de vir na loja fechar o seu plano.
+                Perfeito! Recebemos suas informações. A Aline, da Neotec, já vai te chamar no WhatsApp pra combinar o dia de vir na loja fechar o seu plano.
               </p>
               <a href={concluido.whatsappUrl} target="_blank" rel="noopener noreferrer" onClick={() => cliqueWhatsapp("agendar")}
                 className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-5 py-3 text-center text-base font-bold text-white shadow-[0_12px_30px_-12px_rgba(37,211,102,0.9)] transition hover:brightness-105">
@@ -478,7 +478,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
                   <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
                     <input type="checkbox" checked={consentimento} onChange={(e) => setConsentimento(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#0B6FD8]" />
                     <span>
-                      Concordo que a Neotec use meu nome, WhatsApp e estas respostas somente para entrar em contato sobre este atendimento (LGPD). Não pedimos CPF nem documentos aqui; o aparelho usado é avaliado na loja, e enviar este formulário não fecha nada.
+                      Concordo que a Neotec me chame no WhatsApp que informei e use meu nome e estas respostas somente para este atendimento (LGPD). Não pedimos CPF nem documentos aqui; o aparelho usado é avaliado na loja, e enviar este formulário não fecha nada.
                     </span>
                   </label>
                 </>

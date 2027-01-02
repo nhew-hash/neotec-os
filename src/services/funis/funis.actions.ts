@@ -4,7 +4,9 @@ import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { linkWhatsappComercial } from "@/config/whatsapp-comercial";
 import type { ActionResult } from "@/types";
-import { boletoAtendeRequisito, caucaoNaoAlcanca, leadQualificado, mensagemWhatsapp, MENSAGEM_SEM_REQUISITO_BOLETO, normalizarTelefoneBR, NOME_FUNIL, tituloCardCrm, type RespostasFunil } from "./funis";
+import { boletoAtendeRequisito, caucaoNaoAlcanca, leadQualificado, mensagemWhatsapp, MENSAGEM_SEM_REQUISITO_BOLETO, normalizarTelefoneBR, NOME_FUNIL, rotuloModeloBoleto, tituloCardCrm, valorCaucao, type RespostasFunil } from "./funis";
+import { modeloPlano } from "@/config/boleto";
+import { montarPrimeiraMensagemPlano } from "./primeira-mensagem-lead";
 import { carregarTabelaPlanoSeguro } from "@/services/loja/plano-mensal.service";
 import { leadFunilSchema } from "./funis.schema";
 import { instituicaoPorUtm } from "@/config/neotec-empresas";
@@ -123,7 +125,9 @@ export async function enviarLeadFunilAction(input: unknown): Promise<ActionResul
           origem: origemCrm(a.utmSource),
           campanha_origem: campanhaOrigem,
           instituicao_origem: instituicao?.slug ?? null,
-          proxima_acao: "Chamar no WhatsApp, mandar o link de autorização de crédito e dar o resultado no mesmo dia",
+          proxima_acao: lead.funil === "iphone_boleto"
+            ? "A Aline já chamou no WhatsApp: combinar o dia de vir na loja fechar o plano mensal"
+            : "Chamar no WhatsApp e combinar o dia de vir na loja",
         };
         let { data: card, error: eCard } = await admin.from("crm_cards").insert(dadosCard).select("id").maybeSingle();
         if (colunaInexistente(eCard)) ({ data: card } = await admin.from("crm_cards").insert(semColunasFase283(dadosCard)).select("id").maybeSingle());
@@ -143,6 +147,25 @@ export async function enviarLeadFunilAction(input: unknown): Promise<ActionResul
       }
     } catch (err) {
       console.error("[funis] Falha ao avisar a equipe sobre o lead:", err);
+    }
+
+    // Plano mensal: a Aline chama a pessoa no WhatsApp na hora, no número que ela digitou
+    // (regra do dono, 02/01/2027). Nunca bloqueia o lead; as travas ficam no serviço.
+    if (lead.funil === "iphone_boleto") {
+      try {
+        const r = lead.respostas;
+        const texto = montarPrimeiraMensagemPlano({
+          nome,
+          modelo: modeloPlano(tabelaPlano, r.modeloDesejado),
+          rotuloModelo: rotuloModeloBoleto(r.modeloDesejado),
+          caucao: valorCaucao(r.entrada),
+          temUsado: r.temUsado,
+        });
+        const { enviarPrimeiraMensagemLead } = await import("./primeira-mensagem-lead.service");
+        await enviarPrimeiraMensagemLead(telefone, texto);
+      } catch (err) {
+        console.error("[funis] Falha ao chamar o lead no WhatsApp:", err);
+      }
     }
 
     // Conversions API (servidor; token nunca vai pro navegador). Mesmo event_id do Pixel.
