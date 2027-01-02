@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { exigirCargo } from "@/lib/auth/exigir-cargo";
 import type { ActionResult } from "@/types";
 import { processarMensagemGrupo, type CorpoMensagemGrupo, type ResultadoMensagemGrupo } from "./mensagem-grupo.service";
+import { separarListasColadas } from "./separar-listas";
 
 export interface MensagemRecebida {
   id: string;
@@ -66,32 +67,44 @@ export async function reprocessarMensagemAction(id: string): Promise<ActionResul
   }
 }
 
+export interface ResultadoColagem {
+  total: number;
+  aplicadas: number;
+  resultados: ResultadoMensagemGrupo[];
+}
+
 /**
- * Plano B quando a lista não chegou pelo WhatsApp: cola o texto da lista e
- * escolhe o fornecedor (fonte). Passa pelo MESMO caminho da lista automática.
+ * Plano B quando a lista não chegou pelo WhatsApp: cola o texto e escolhe o
+ * fornecedor (fonte). Aceita VÁRIAS listas de uma vez (mensagens copiadas
+ * juntas do WhatsApp, ou separadas por uma linha "---"): cada uma passa pelo
+ * MESMO caminho da lista automática, uma depois da outra.
  */
-export async function colarListaAction(fonteId: string, texto: string): Promise<ActionResult<ResultadoMensagemGrupo>> {
+export async function colarListaAction(fonteId: string, texto: string): Promise<ActionResult<ResultadoColagem>> {
   const auth = await exigirCargo(["admin", "gerente"]);
   if (!auth.permitido) return { success: false, error: auth.erro };
-  const conteudo = texto.trim();
-  if (conteudo.length < 10) return { success: false, error: "Cole o texto da lista." };
+  const listas = separarListasColadas(texto);
+  if (listas.length === 0) return { success: false, error: "Cole o texto da lista." };
+  if (listas.length > 20) return { success: false, error: "Cole no máximo 20 listas de uma vez." };
   try {
     const admin = createAdminClient();
     const { data: fonte, error } = await admin.from("import_fontes").select("id, grupo_id, ativo").eq("id", fonteId).maybeSingle();
     if (error) throw new Error(error.message);
     if (!fonte?.grupo_id) return { success: false, error: "Fornecedor não encontrado" };
     if (!fonte.ativo) return { success: false, error: "Essa fonte está desativada. Ative antes de colar a lista." };
-    const r = await processarMensagemGrupo(admin, {
-      grupoId: fonte.grupo_id,
-      autor: "",
-      autorConfiavel: true,
-      tipo: "texto",
-      conteudo,
-      idExterno: `manual-${randomUUID()}`,
-      encaminhada: false,
-    }, { forcar: true });
+    const resultados: ResultadoMensagemGrupo[] = [];
+    for (const conteudo of listas) {
+      resultados.push(await processarMensagemGrupo(admin, {
+        grupoId: fonte.grupo_id,
+        autor: "",
+        autorConfiavel: true,
+        tipo: "texto",
+        conteudo,
+        idExterno: `manual-${randomUUID()}`,
+        encaminhada: false,
+      }, { forcar: true }));
+    }
     revalidar();
-    return r.ok ? { success: true, data: r } : { success: false, error: r.detalhe ?? "Erro ao processar a lista" };
+    return { success: true, data: { total: listas.length, aplicadas: resultados.filter((r) => r.resultado === "lista_aplicada").length, resultados } };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : "Erro ao processar a lista" };
   }

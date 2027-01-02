@@ -13,6 +13,9 @@ import { listarMensagensRecebidasAction } from "@/services/importacao-fornecedor
 import { PageHeader } from "@/components/ui/page-header";
 import type { CargoUsuario } from "@/types";
 
+// Colar várias listas de uma vez aplica uma depois da outra; cada uma pode levar alguns segundos.
+export const maxDuration = 60;
+
 export default async function ImportacaoFornecedoresPage() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
