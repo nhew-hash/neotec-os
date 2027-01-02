@@ -4,7 +4,8 @@ import { headers } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { linkWhatsappComercial } from "@/config/whatsapp-comercial";
 import type { ActionResult } from "@/types";
-import { boletoAtendeRequisito, leadQualificado, mensagemWhatsapp, MENSAGEM_SEM_REQUISITO_BOLETO, normalizarTelefoneBR, NOME_FUNIL, tituloCardCrm, type RespostasFunil } from "./funis";
+import { boletoAtendeRequisito, caucaoNaoAlcanca, leadQualificado, mensagemWhatsapp, MENSAGEM_SEM_REQUISITO_BOLETO, normalizarTelefoneBR, NOME_FUNIL, tituloCardCrm, type RespostasFunil } from "./funis";
+import { carregarTabelaPlanoSeguro } from "@/services/loja/plano-mensal.service";
 import { leadFunilSchema } from "./funis.schema";
 import { instituicaoPorUtm } from "@/config/neotec-empresas";
 
@@ -40,8 +41,11 @@ export async function enviarLeadFunilAction(input: unknown): Promise<ActionResul
   if (!telefone) return { success: false, error: "WhatsApp inválido. Use DDD + número, ex.: (34) 99999-9999." };
 
   const lead = { funil: dados.funil, respostas: dados.respostas } as RespostasFunil;
-  if (lead.funil === "iphone_boleto" && !boletoAtendeRequisito(lead.respostas)) {
-    return { success: false, error: MENSAGEM_SEM_REQUISITO_BOLETO };
+  const tabelaPlano = lead.funil === "iphone_boleto" ? await carregarTabelaPlanoSeguro() : [];
+  if (lead.funil === "iphone_boleto") {
+    const naoAlcanca = caucaoNaoAlcanca(lead.respostas, tabelaPlano);
+    if (naoAlcanca) return { success: false, error: naoAlcanca.mensagem.replace(/ Com esse valor você consegue um destes:$/, "") };
+    if (!boletoAtendeRequisito(lead.respostas, tabelaPlano)) return { success: false, error: MENSAGEM_SEM_REQUISITO_BOLETO };
   }
   if (lead.funil === "quero_meu_iphone" && lead.respostas.possuiIphone && !lead.respostas.modeloAtual?.trim()) {
     return { success: false, error: "Informe o modelo do iPhone que você possui." };
@@ -49,7 +53,7 @@ export async function enviarLeadFunilAction(input: unknown): Promise<ActionResul
 
   const nome = dados.nome.replace(/\s+/g, " ");
   const qualificado = leadQualificado(lead);
-  const whatsappUrl = linkWhatsappComercial(mensagemWhatsapp(lead, nome));
+  const whatsappUrl = linkWhatsappComercial(mensagemWhatsapp(lead, nome, tabelaPlano));
   const a = dados.atribuicao ?? {};
   // Neotec Empresas: instituição vem SÓ da UTM (último clique; se não houver, do primeiro toque).
   const instituicao = instituicaoPorUtm(a.utmCampaign, a.utmContent) ?? instituicaoPorUtm(a.primeiraUtmCampaign, a.primeiraUtmContent);
@@ -135,7 +139,7 @@ export async function enviarLeadFunilAction(input: unknown): Promise<ActionResul
       const { data: config } = await admin.from("configuracoes_precificacao").select("whatsapp_notificacao_staff").limit(1).maybeSingle();
       if (config?.whatsapp_notificacao_staff) {
         const { enviarTexto } = await import("@/services/whatsapp/whatsapp.api");
-        await enviarTexto(config.whatsapp_notificacao_staff, `🔔 Novo lead — ${NOME_FUNIL[lead.funil]}${qualificado ? " (qualificado)" : ""}\n\n${mensagemWhatsapp(lead, nome)}\n\nWhatsApp: ${telefone}${instituicao ? `\nOrigem: anúncio Neotec Empresas · ${instituicao.nome}${dados.vinculoInstituicao ? ` (disse: ${dados.vinculoInstituicao})` : ""}` : a.utmCampaign ? `\nCampanha: ${a.utmCampaign}` : ""}`);
+        await enviarTexto(config.whatsapp_notificacao_staff, `🔔 Novo lead — ${NOME_FUNIL[lead.funil]}${qualificado ? " (qualificado)" : ""}\n\n${mensagemWhatsapp(lead, nome, tabelaPlano)}\n\nWhatsApp: ${telefone}${instituicao ? `\nOrigem: anúncio Neotec Empresas · ${instituicao.nome}${dados.vinculoInstituicao ? ` (disse: ${dados.vinculoInstituicao})` : ""}` : a.utmCampaign ? `\nCampanha: ${a.utmCampaign}` : ""}`);
       }
     } catch (err) {
       console.error("[funis] Falha ao avisar a equipe sobre o lead:", err);

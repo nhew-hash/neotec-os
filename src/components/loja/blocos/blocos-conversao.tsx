@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BadgeCheck, Check, ChevronDown, X } from "lucide-react";
-import { ENTRADA_MINIMA_BOLETO, PARCELA_MINIMA_BOLETO, formatarReais } from "@/config/boleto";
+import { CAUCAO_MINIMO_PLANO, formatarReais, menorParcela } from "@/config/boleto";
+import { carregarTabelaPlanoSeguro } from "@/services/loja/plano-mensal.service";
 import { fotosPorModeloBoleto } from "@/services/funis/fotos-modelos";
 import { CalculadoraBoleto } from "./calculadora-boleto";
 import type { HomeSecao } from "@/types";
@@ -11,8 +12,14 @@ export const APARELHOS_ENTREGUES_LOJA = "Mais de 50";
 type Cfg = Record<string, unknown>;
 const txt = (c: Cfg, k: string, padrao: string) => (typeof c[k] === "string" && (c[k] as string).trim() ? (c[k] as string) : padrao);
 
-const BENEFICIOS_PADRAO = [
-  `iPhone no boleto a partir de ${formatarReais(PARCELA_MINIMA_BOLETO)}/mês`,
+/** Parcela mínima da tabela do Crediário, ou nada se a tabela não veio. */
+async function textoParcelaMinima(): Promise<string | null> {
+  const p = menorParcela(await carregarTabelaPlanoSeguro());
+  return p ? formatarReais(p) : null;
+}
+
+const beneficiosPadrao = (parcelaMin: string | null) => [
+  parcelaMin ? `iPhone no boleto a partir de ${parcelaMin}/mês` : "iPhone no boleto, pagando por mês",
   "12x sem juros no cartão",
   "Seu usado vale como entrada",
   "Garantia Neotec",
@@ -21,10 +28,10 @@ const BENEFICIOS_PADRAO = [
 ];
 
 /** Faixa que rola de lado com os diferenciais. */
-export function BlocoFaixaBeneficios({ secao }: { secao: HomeSecao }) {
+export async function BlocoFaixaBeneficios({ secao }: { secao: HomeSecao }) {
   const itens = Array.isArray(secao.configuracao.itens) && (secao.configuracao.itens as unknown[]).every((x) => typeof x === "string")
     ? (secao.configuracao.itens as string[])
-    : BENEFICIOS_PADRAO;
+    : beneficiosPadrao(await textoParcelaMinima());
   return (
     <div className="overflow-hidden border-y border-border bg-[#0E2A47] py-3.5 text-white">
       <div className="funil-marquee flex w-max gap-10 whitespace-nowrap text-sm font-semibold">
@@ -58,7 +65,7 @@ export async function BlocoSimuladorBoleto({ secao }: { secao: HomeSecao }) {
 const PASSOS_PADRAO: [string, string][] = [
   ["Escolha seu iPhone", "Veja o catálogo ou simule a parcela no boleto. Lacrados e seminovos revisados."],
   ["Fale com a gente", "Tire dúvidas e agende pelo WhatsApp. Suas escolhas já vão na mensagem."],
-  ["Confira na loja", `Você vê o aparelho, avaliamos seu usado e fecha a condição. No boleto, entrada a partir de ${formatarReais(ENTRADA_MINIMA_BOLETO)}.`],
+  ["Confira na loja", `Você vê o aparelho, avaliamos seu usado e fecha a condição. No boleto, caução a partir de ${formatarReais(CAUCAO_MINIMO_PLANO)}.`],
   ["Sai com ele na mão", "Pix, cartão em até 12x sem juros ou boleto mensal. Com garantia Neotec."],
 ];
 
@@ -114,8 +121,8 @@ export function BlocoComparacao({ secao }: { secao: HomeSecao }) {
   );
 }
 
-const DUVIDAS_PADRAO: [string, string][] = [
-  ["Como funciona o iPhone no boleto?", `É pra iPhone seminovo revisado: você escolhe o modelo, dá uma entrada a partir de ${formatarReais(ENTRADA_MINIMA_BOLETO)} (ou seu iPhone usado) e paga o restante mês a mês no boleto, sem usar o cartão. As parcelas começam em ${formatarReais(PARCELA_MINIMA_BOLETO)}/mês e a análise é feita pelo WhatsApp, com resultado no mesmo dia.`],
+const duvidasPadrao = (parcelaMin: string | null): [string, string][] => [
+  ["Como funciona o iPhone no boleto?", `É pra iPhone seminovo revisado: você escolhe o modelo, paga um caução a partir de ${formatarReais(CAUCAO_MINIMO_PLANO)} (seu iPhone usado pode entrar no caução) e depois paga por mês, sem usar o cartão. Cada modelo tem o seu caução e a sua parcela${parcelaMin ? `, e as parcelas começam em ${parcelaMin}/mês` : ""}.`],
   ["Posso parcelar no cartão?", "Sim, em até 12x sem juros. Acima disso, com as taxas da maquininha. No Pix você paga o menor preço."],
   ["Meu iPhone usado entra no pagamento?", "Entra. A avaliação é feita na loja e o valor vira entrada ou desconto no novo."],
   ["Os aparelhos têm garantia?", "Sim. Todo aparelho sai com garantia Neotec, revisado pela nossa assistência técnica."],
@@ -123,8 +130,9 @@ const DUVIDAS_PADRAO: [string, string][] = [
   ["Qual a diferença entre lacrado e seminovo?", "Lacrado é novo, na caixa. Seminovo é usado, revisado e testado pela nossa assistência, com bateria informada."],
 ];
 
-export function BlocoDuvidas({ secao }: { secao: HomeSecao }) {
+export async function BlocoDuvidas({ secao }: { secao: HomeSecao }) {
   const c = secao.configuracao;
+  const DUVIDAS_PADRAO = duvidasPadrao(await textoParcelaMinima());
   return (
     <section className="mx-auto w-full max-w-3xl px-4 py-14">
       <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#0B6FD8]">Tire suas dúvidas</p>

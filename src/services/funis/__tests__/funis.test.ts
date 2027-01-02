@@ -4,13 +4,13 @@ import { leadFunilSchema } from "../funis.schema";
 
 const EVENT_ID = "6f1b7a2e-4c1d-4d8a-9b0e-2f3c4d5e6f70";
 
-describe("regra dos R$ 600 (iPhone no boleto)", () => {
-  it("sem iPhone usado: precisa de entrada mínima de R$ 600", () => {
+describe("regra dos R$ 400 (iPhone no boleto)", () => {
+  it("sem iPhone usado e sem modelo da tabela: precisa de caução mínimo de R$ 400", () => {
     expect(boletoAtendeRequisito({ entrada: "ate_599", temUsado: false })).toBe(false);
     expect(boletoAtendeRequisito({ entrada: "600_999", temUsado: false })).toBe(true);
     expect(boletoAtendeRequisito({ entrada: "3000_mais", temUsado: false })).toBe(true);
   });
-  it("com iPhone usado: entra mesmo com menos de R$ 600, mas precisa do modelo", () => {
+  it("com iPhone usado: entra mesmo com menos de R$ 400, mas precisa do modelo", () => {
     expect(boletoAtendeRequisito({ entrada: "ate_599", temUsado: true, modeloUsado: "iPhone 12 Pro Max 128 GB" })).toBe(true);
     expect(boletoAtendeRequisito({ entrada: "ate_599", temUsado: true, modeloUsado: "  " })).toBe(false);
     expect(boletoAtendeRequisito({ entrada: "ate_599", temUsado: true })).toBe(false);
@@ -41,12 +41,12 @@ describe("mensagens do WhatsApp", () => {
     const m = mensagemWhatsapp({ funil: "iphone_boleto", respostas: { entrada: "1000_1499", temUsado: true, modeloUsado: "iPhone 12 Pro Max 128 GB", mensal: "300_400", modeloDesejado: "iphone_15" } }, "Ana");
     expect(m).toContain("Vim pelo anúncio de iPhone no boleto");
     expect(m).toContain("Nome: Ana");
-    expect(m).toContain("Entrada: R$ 1.000 a R$ 1.499");
+    expect(m).toContain("Caução: R$ 1.000 a R$ 1.499");
     expect(m).toContain("Possui iPhone usado: Sim");
     expect(m).toContain("Modelo do usado: iPhone 12 Pro Max 128 GB");
     expect(m).toContain("Valor mensal disponível: R$ 300 a R$ 400");
     expect(m).toContain("Modelo desejado: iPhone 15");
-    expect(m).toContain("Quero fazer minha análise.");
+    expect(m).toContain("Quero fechar o plano mensal.");
   });
   it("quero meu iPhone junta as duas formas de pagamento", () => {
     const m = mensagemWhatsapp({ funil: "quero_meu_iphone", respostas: { objetivo: "trocar", possuiIphone: true, modeloAtual: "iPhone 11", entrada: "iphone_usado", pagamentos: ["pix", "entrada_cartao"], modeloDesejado: "iphone_pro" } }, "Bia");
@@ -69,7 +69,7 @@ describe("validação do servidor", () => {
     expect(leadFunilSchema.safeParse({ ...base, funil: "quero_meu_iphone", respostas: { ...r, pagamentos: [] } }).success).toBe(false);
   });
   it("exige consentimento e opção válida", () => {
-    const respostas = { entrada: "600_999", temUsado: false, mensal: "300_400", modeloDesejado: "iphone_13" };
+    const respostas = { entrada: "900", temUsado: false, mensal: "300_400", modeloDesejado: "iphone_13" };
     expect(leadFunilSchema.safeParse({ ...base, funil: "iphone_boleto", respostas }).success).toBe(true);
     expect(leadFunilSchema.safeParse({ ...base, consentimento: false, funil: "iphone_boleto", respostas }).success).toBe(false);
     expect(leadFunilSchema.safeParse({ ...base, funil: "iphone_boleto", respostas: { ...respostas, entrada: "50_mil" } }).success).toBe(false);

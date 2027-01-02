@@ -11,6 +11,8 @@ import { BarraTopoRotativa } from "@/components/loja/barra-topo-rotativa";
 import { LojaTrackingProvider } from "@/components/loja/loja-tracking-provider";
 import { MetaPixelScript } from "@/components/loja/meta-pixel-script";
 import { listarBarraTopoPublico } from "@/services/marketing/marketing-publico.service";
+import { PlanoMensalProvider } from "@/components/loja/plano-mensal-context";
+import { carregarTabelaPlanoSeguro } from "@/services/loja/plano-mensal.service";
 
 import { buscarConfigSeo } from "@/services/loja-admin/central-loja.service";
 
@@ -30,9 +32,10 @@ export async function generateMetadata() {
  * confiante, produto em primeiro plano.
  */
 export default async function LojaLayout({ children }: { children: ReactNode }) {
-  const barraTopoItens = await listarBarraTopoPublico();
+  const [barraTopoItens, tabelaPlano] = await Promise.all([listarBarraTopoPublico(), carregarTabelaPlanoSeguro()]);
 
   return (
+    <PlanoMensalProvider tabela={tabelaPlano}>
     <CarrinhoProvider>
       <ComparadorProvider>
         <FavoritosProvider>
@@ -57,5 +60,6 @@ export default async function LojaLayout({ children }: { children: ReactNode }) 
         </FavoritosProvider>
       </ComparadorProvider>
     </CarrinhoProvider>
+    </PlanoMensalProvider>
   );
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  DIFERENCA_TROCA, ENTRADA_BOLETO, ENTRADA_QUERO, MAX_PAGAMENTOS, MENSAL_BOLETO, MODELOS_BOLETO, MODELOS_QUERO,
+  DIFERENCA_TROCA, ENTRADA_QUERO, MAX_PAGAMENTOS, MENSAL_BOLETO, MODELO_BOLETO_VALIDO, MODELOS_QUERO,
   MODELOS_TROCA, OBJETIVO_QUERO, PAGAMENTO_QUERO, type Opcao,
 } from "./funis";
 
@@ -44,11 +44,12 @@ export const leadFunilSchema = z.discriminatedUnion("funil", [
   z.object({
     funil: z.literal("iphone_boleto"),
     respostas: z.object({
-      entrada: umaDas(ENTRADA_BOLETO, "Escolha a entrada"),
+      // caução em reais, só dígitos ("1600")
+      entrada: z.string().trim().regex(/^\d{1,6}$/, "Informe o valor do caução"),
       temUsado: z.boolean(),
       modeloUsado: textoCurto.optional(),
       mensal: umaDas(MENSAL_BOLETO, "Escolha o valor mensal"),
-      modeloDesejado: umaDas(MODELOS_BOLETO, "Escolha o modelo"),
+      modeloDesejado: z.string().regex(MODELO_BOLETO_VALIDO, "Escolha o modelo"),
       cidade: z.string().trim().max(80).optional(),
     }),
     ...base,
