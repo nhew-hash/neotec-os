@@ -39,6 +39,7 @@ export const leadFunilSchema = z.discriminatedUnion("funil", [
       modeloUsado: textoCurto.optional(),
       mensal: umaDas(MENSAL_BOLETO, "Escolha o valor mensal"),
       modeloDesejado: umaDas(MODELOS_BOLETO, "Escolha o modelo"),
+      cidade: z.string().trim().max(80).optional(),
     }),
     ...base,
   }),

@@ -181,3 +181,7 @@
 }
 .funil-entrada { animation: funil-entrada 0.35s ease-out both; }
 @media (prefers-reduced-motion: reduce) { .funil-entrada { animation: none; } }
+
+@keyframes funil-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.funil-marquee { animation: funil-marquee 28s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .funil-marquee { animation: none; } }

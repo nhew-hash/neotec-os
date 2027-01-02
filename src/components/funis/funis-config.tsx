@@ -2,39 +2,10 @@
 
 import { FunilWizard, type ConfigFunil, type Respostas } from "./funil-wizard";
 import {
-  boletoAtendeRequisito, DIFERENCA_TROCA, ENTRADA_BOLETO, ENTRADA_QUERO, MAX_PAGAMENTOS, MENSAGEM_SEM_REQUISITO_BOLETO,
-  MENSAL_BOLETO, MODELOS_BOLETO, MODELOS_QUERO, MODELOS_TROCA, OBJETIVO_QUERO, PAGAMENTO_QUERO,
+  DIFERENCA_TROCA, ENTRADA_QUERO, MAX_PAGAMENTOS, MODELOS_QUERO, MODELOS_TROCA, OBJETIVO_QUERO, PAGAMENTO_QUERO,
 } from "@/services/funis/funis";
 
 const s = (r: Respostas, k: string) => (typeof r[k] === "string" ? (r[k] as string) : "");
-
-const BOLETO: ConfigFunil = {
-  funil: "iphone_boleto",
-  titulo: "Seu próximo iPhone está mais perto do que você imagina!",
-  subtitulo: "Conquiste seu iPhone com condições de pagamento mensal. Consulte as opções disponíveis e agende seu atendimento presencial na Neotec.",
-  cta: "QUERO MEU IPHONE",
-  destaques: ["Pagamento mensal com entrada", "Seu iPhone usado pode virar entrada", "Consulta e avaliação na loja"],
-  etapas: [
-    { id: "entrada", tipo: "opcoes", pergunta: "Quanto você consegue dar de entrada?", opcoes: ENTRADA_BOLETO },
-    { id: "temUsado", tipo: "simnao", pergunta: "Você possui um iPhone usado para dar como entrada?", seSim: { id: "modeloUsado", pergunta: "Qual é o modelo do seu iPhone?", placeholder: "Ex.: iPhone 12 Pro Max 128 GB" } },
-    { id: "mensal", tipo: "opcoes", pergunta: "Quanto você consegue pagar mensalmente?", opcoes: MENSAL_BOLETO },
-    { id: "modeloDesejado", tipo: "opcoes", pergunta: "Qual modelo deseja adquirir?", opcoes: MODELOS_BOLETO },
-    { id: "nome", tipo: "nome", pergunta: "Qual é o seu nome?" },
-    { id: "whatsapp", tipo: "whatsapp", pergunta: "Qual é seu WhatsApp?" },
-  ],
-  montarLead: (r) => ({
-    funil: "iphone_boleto",
-    respostas: { entrada: s(r, "entrada"), temUsado: r.temUsado === true, modeloUsado: r.temUsado === true ? s(r, "modeloUsado").trim() : undefined, mensal: s(r, "mensal"), modeloDesejado: s(r, "modeloDesejado") },
-  }),
-  // Regra dos R$ 600: decidida assim que se sabe se tem iPhone usado.
-  bloqueio: (r, etapaId) =>
-    etapaId === "temUsado" && !boletoAtendeRequisito({ entrada: s(r, "entrada"), temUsado: r.temUsado === true, modeloUsado: s(r, "modeloUsado") })
-      ? MENSAGEM_SEM_REQUISITO_BOLETO
-      : null,
-  textoSucesso: "Perfeito! Recebemos suas informações. Agora vamos agendar sua visita à Neotec para conhecer as opções, realizar sua consulta e avaliar seu aparelho, se houver.",
-  botaoSucesso: "AGENDAR MINHA VISITA PELO WHATSAPP",
-  avisoPresencial: "A consulta das condições e a avaliação do usado são feitas pessoalmente na loja. Enviar o formulário não é aprovação.",
-};
 
 const QUERO: ConfigFunil = {
   funil: "quero_meu_iphone",
@@ -82,6 +53,5 @@ const TROCA: ConfigFunil = {
   avisoPresencial: "A avaliação do seu iPhone é feita exclusivamente de forma presencial, na loja.",
 };
 
-export function FunilIphoneBoleto() { return <FunilWizard config={BOLETO} />; }
 export function FunilQueroMeuIphone() { return <FunilWizard config={QUERO} />; }
 export function FunilTroqueSeuIphone() { return <FunilWizard config={TROCA} />; }
