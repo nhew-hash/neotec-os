@@ -165,14 +165,16 @@ describe("resposta da IA", () => {
     expect(ok.decisao).toBe("enviar");
   });
 
-  it("instruções mandam o formulário do boleto e oferecem a análise à distância", () => {
+  it("instruções: só plano mensal (locação), sem boleto nem análise de crédito", () => {
     const sistema = montarSistemaAtendimento(INFORMACOES_LOJA_PADRAO);
-    expect(sistema).toContain(LINK_FORMULARIO_BOLETO);
-    // regra do dono (28/12): a análise do boleto pode ser à distância; na loja só pra fechar
-    expect(sistema).toMatch(/ANÁLISE À DISTÂNCIA/);
-    expect(sistema).toMatch(/Nunca diga que a análise "só pode ser presencial"/);
-    expect(sistema).toMatch(/NÃO pede CPF/);
-    expect(sistema).not.toMatch(/precisa vir na loja\./);
+    // regra do dono (02/01/2027): a Neotec parou o boleto com análise; só locação
+    expect(sistema).not.toContain(LINK_FORMULARIO_BOLETO);
+    expect(sistema).toMatch(/NÃO faz mais boleto com análise de crédito/);
+    expect(sistema).toMatch(/pagando por mês, e no final ele pode ser seu/);
+    expect(sistema).toMatch(/não pode formatar o aparelho nem trocar de celular/);
+    expect(sistema).not.toMatch(/ANÁLISE À DISTÂNCIA/);
+    expect(sistema).toMatch(/QUANDO A EQUIPE ESTÁ NA CONVERSA/);
+    expect(sistema).toMatch(/FUNIL DO ATENDIMENTO/);
     // a espera é decidida pela régua; o texto pra IA não pode falar em "6 minutos" (ela deixou de responder por isso em 27/12)
     expect(sistema).not.toMatch(/6 minutos/);
     // regra do dono (28/12): Android não entra na troca
