@@ -39,10 +39,10 @@ describe("estrutura da navegação", () => {
 
 describe("itensBarraInferior", () => {
   it("vendedor recebe os pilares", () => {
-    expect(itensBarraInferior("vendedor").map((i) => i.href)).toEqual(["/dashboard", "/comunicacao", "/crm", "/central-comercial", "/clientes"]);
+    expect(itensBarraInferior("vendedor").map((i) => i.href)).toEqual(["/dashboard", "/ponto", "/comunicacao", "/crm", "/central-comercial"]);
   });
   it("técnico recebe os destinos dele, no máximo 5", () => {
     const hrefs = itensBarraInferior("tecnico").map((i) => i.href);
-    expect(hrefs).toEqual(["/dashboard", "/clientes", "/assistencia", "/estoque"]);
+    expect(hrefs).toEqual(["/dashboard", "/ponto", "/clientes", "/assistencia", "/estoque"]);
   });
 });

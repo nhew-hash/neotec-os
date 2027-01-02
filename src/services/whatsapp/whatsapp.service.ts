@@ -554,6 +554,17 @@ export async function receberMensagemNormalizada(msg: MensagemRecebidaNormalizad
   // respondendo uma pergunta que a IA fez? Se for, não é um lead novo,
   // não roda automação nenhuma — vai direto pro fluxo de resposta.
   // Julya/Nhew respondendo "1 6917" / "2 6917" (quem continua o atendimento)?
+  // Resposta da equipe ao checklist do dia (fase295): marca os itens e
+  // confirma pra pessoa. Não retorna — a mensagem segue gravada na conversa.
+  if (msg.tipo === "texto") {
+    try {
+      const { tentarRespostaChecklist } = await import("@/services/equipe/rotina-equipe.service");
+      await tentarRespostaChecklist(msg.telefone, msg.conteudo);
+    } catch (err) {
+      console.error("Falha ao ler resposta do checklist:", err);
+    }
+  }
+
   if (msg.tipo === "texto") {
     const { tentarDecisaoEquipe } = await import("@/services/ia/atendimento-decisao-equipe.service");
     if (await tentarDecisaoEquipe(msg.telefone, msg.conteudo)) return;

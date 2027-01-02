@@ -31,6 +31,7 @@ import {
   BriefcaseBusiness,
   Images,
   Cpu,
+  Clock,
 } from "lucide-react";
 import type { CargoUsuario } from "@/types";
 
@@ -61,6 +62,7 @@ const GESTAO: CargoUsuario[] = ["admin", "gerente"];
  */
 export const navPrincipal: SidebarNavItem[] = [
   { label: "Início", href: "/dashboard", icon: Home, cargos: TODOS_OS_CARGOS, descricao: "Pendências do dia e indicadores" },
+  { label: "Ponto", href: "/ponto", icon: Clock, cargos: TODOS_OS_CARGOS, descricao: "Bater o ponto pelo celular" },
   { label: "Comunicação", href: "/comunicacao", icon: MessageCircle, cargos: COMERCIAL, descricao: "Conversas do WhatsApp" },
   { label: "CRM", href: "/crm", icon: KanbanSquare, cargos: COMERCIAL, descricao: "Pipeline de oportunidades e follow-ups" },
   { label: "Central Comercial", href: "/central-comercial", icon: BriefcaseBusiness, cargos: COMERCIAL, descricao: "Minha rotina, propostas e gerência" },
@@ -173,7 +175,7 @@ export function hrefAtivo(pathname: string, itens: SidebarNavItem[] = todosOsIte
  * vê Assistência e Estoque em vez de CRM.
  */
 export function itensBarraInferior(cargo: CargoUsuario): SidebarNavItem[] {
-  const ordem = ["/dashboard", "/comunicacao", "/crm", "/central-comercial", "/clientes", "/assistencia", "/vendas", "/estoque"];
+  const ordem = ["/dashboard", "/ponto", "/comunicacao", "/crm", "/central-comercial", "/clientes", "/assistencia", "/vendas", "/estoque"];
   const visiveis = itensDoCargo(cargo);
   return ordem
     .map((href) => visiveis.find((i) => i.href === href))
@@ -184,6 +186,7 @@ export function itensBarraInferior(cargo: CargoUsuario): SidebarNavItem[] {
 /** Rótulos curtos para a barra inferior (cabem em 1 linha). */
 export const ROTULO_CURTO: Record<string, string> = {
   "/dashboard": "Início",
+  "/ponto": "Ponto",
   "/comunicacao": "Conversas",
   "/crm": "CRM",
   "/central-comercial": "Comercial",
