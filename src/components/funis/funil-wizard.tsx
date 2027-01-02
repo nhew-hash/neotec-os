@@ -7,7 +7,9 @@ import { cn } from "@/lib/utils";
 import { linkWhatsappComercial } from "@/config/whatsapp-comercial";
 import { enviarLeadFunilAction } from "@/services/funis/funis.actions";
 import { formatarTelefoneBR, leadQualificado, mensagemWhatsapp, MENSAGEM_RAPIDA, normalizarTelefoneBR, NOME_FUNIL, type FunilId, type Opcao, type RespostasFunil } from "@/services/funis/funis";
-import { metaPixelCompleteRegistration, metaPixelContact, metaPixelCustom, metaPixelLeadComId, metaPixelViewContentPagina, obterAtribuicaoCompleta, obterFbcFbp } from "@/lib/meta-pixel";
+import { metaPixelCompleteRegistration, metaPixelContact, metaPixelCustom, metaPixelLeadComId, metaPixelViewContentPagina, obterAtribuicaoCompleta, obterFbcFbp, obterPrimeiraVisita } from "@/lib/meta-pixel";
+import { rastrearEventoFunil } from "@/components/loja/loja-tracking-provider";
+import { instituicaoPorUtm, VINCULOS_INSTITUICAO, type InstituicaoCampanha, type VinculoInstituicao } from "@/config/neotec-empresas";
 
 export type Respostas = Record<string, string | boolean | string[] | undefined>;
 
@@ -70,6 +72,9 @@ export function FunilWizard({ config }: { config: ConfigFunil }) {
   const [enviando, setEnviando] = useState(false);
   const [concluido, setConcluido] = useState<{ whatsappUrl: string } | null>(null);
   const [consentimento, setConsentimento] = useState(false);
+  // Neotec Empresas (Fase 283): instituição detectada pela UTM do anúncio + pergunta opcional de vínculo.
+  const [instituicao, setInstituicao] = useState<InstituicaoCampanha | null>(null);
+  const [vinculo, setVinculo] = useState<VinculoInstituicao | null>(null);
   const eventId = useMemo(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : ""), []);
   const formRef = useRef<HTMLDivElement>(null);
   const nomeFunil = NOME_FUNIL[config.funil];
@@ -82,19 +87,25 @@ export function FunilWizard({ config }: { config: ConfigFunil }) {
   useEffect(() => {
     umaVez("view", () => metaPixelViewContentPagina(nomeFunil));
     // obterAtribuicaoCompleta guarda as UTMs/fbclid da 1ª visita (localStorage)
-    obterAtribuicaoCompleta();
+    const at = obterAtribuicaoCompleta();
+    const primeira = obterPrimeiraVisita();
+    setInstituicao(instituicaoPorUtm(at.utmCampaign, at.utmContent) ?? instituicaoPorUtm(primeira?.utmCampaign, primeira?.utmContent));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function cliqueWhatsapp(tipo: "rapido" | "agendar") {
     umaVez(`contact-${tipo}`, () => {
       metaPixelContact();
+      rastrearEventoFunil("contact");
       metaPixelCustom("WhatsAppClique", { funil: config.funil, tipo });
       if (tipo === "agendar") metaPixelCustom("AgendamentoSolicitado", { funil: config.funil });
     });
   }
 
   function iniciouFormulario() {
-    umaVez("inicio", () => metaPixelCustom("InicioFormulario", { funil: config.funil }));
+    umaVez("inicio", () => {
+      metaPixelCustom("InicioFormulario", { funil: config.funil });
+      rastrearEventoFunil("funil_inicio");
+    });
   }
 
   function responder(id: string, valor: Respostas[string], avancar = true) {
@@ -138,6 +149,7 @@ export function FunilWizard({ config }: { config: ConfigFunil }) {
     const lead = config.montarLead(respostas);
     const atribuicao = obterAtribuicaoCompleta();
     const { fbc, fbp } = obterFbcFbp(atribuicao.fbclid);
+    const primeira = obterPrimeiraVisita();
     const resultado = await enviarLeadFunilAction({
       funil: config.funil,
       respostas: lead.respostas,
@@ -145,7 +157,11 @@ export function FunilWizard({ config }: { config: ConfigFunil }) {
       whatsapp: telefone,
       consentimento: true,
       eventId,
-      atribuicao: { ...atribuicao, fbc, fbp, sessaoUid: sessaoUid(), pagina: window.location.pathname },
+      atribuicao: {
+        ...atribuicao, fbc, fbp, sessaoUid: sessaoUid(), pagina: window.location.pathname,
+        primeiraVisitaEm: primeira?.em ?? null, primeiraUtmCampaign: primeira?.utmCampaign ?? null, primeiraUtmContent: primeira?.utmContent ?? null,
+      },
+      vinculoInstituicao: instituicao ? vinculo : null,
     }).catch(() => null);
     setEnviando(false);
 
@@ -154,6 +170,7 @@ export function FunilWizard({ config }: { config: ConfigFunil }) {
     if (resultado && !resultado.success && /entrada mínima|modelo do iPhone/.test(resultado.error)) return setErro(resultado.error);
     if (resultado?.success) {
       umaVez("lead", () => {
+        rastrearEventoFunil("lead");
         const qualificado = resultado.data.qualificado || leadQualificado(lead);
         metaPixelLeadComId({ contentName: nomeFunil, qualificado }, eventId);
         metaPixelCompleteRegistration({ contentName: nomeFunil }, eventId);
@@ -295,6 +312,22 @@ export function FunilWizard({ config }: { config: ConfigFunil }) {
                   <input autoFocus inputMode="tel" autoComplete="tel" value={formatarTelefoneBR(String(respostas.whatsapp ?? ""))}
                     onChange={(e) => { let d = e.target.value.replace(/\D/g, ""); if (d.length > 11 && d.startsWith("55")) d = d.slice(2); responder("whatsapp", d.slice(0, 11), false); }} onKeyDown={(e) => e.key === "Enter" && void enviar()}
                     placeholder="(34) 99999-9999" className="h-14 rounded-2xl border border-slate-300 px-4 text-lg tracking-wide outline-none focus:border-[#0B6FD8] focus:ring-2 focus:ring-[#0B6FD8]/25" aria-label="WhatsApp com DDD" />
+                  {instituicao && (
+                    <fieldset className="flex flex-col gap-2 rounded-2xl border border-slate-200 p-3">
+                      <legend className="px-1 text-[14px] font-semibold text-[#0E2A47]">
+                        Você trabalha ou estuda nesta instituição? <span className="font-normal text-slate-500">(opcional)</span>
+                      </legend>
+                      <p className="text-xs text-slate-500">{instituicao.nome}</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        {VINCULOS_INSTITUICAO.map((v) => (
+                          <button key={v.valor} type="button" aria-pressed={vinculo === v.valor} onClick={() => setVinculo(vinculo === v.valor ? null : v.valor)}
+                            className={cn("min-h-[44px] rounded-xl border px-3 text-sm font-medium transition", vinculo === v.valor ? "border-[#0B6FD8] bg-[#0B6FD8]/10 text-[#0E2A47]" : "border-slate-200 bg-white text-slate-700")}>
+                            {v.rotulo}
+                          </button>
+                        ))}
+                      </div>
+                    </fieldset>
+                  )}
                   <label className="flex cursor-pointer items-start gap-3 rounded-2xl bg-slate-50 p-3 text-xs leading-relaxed text-slate-600">
                     <input type="checkbox" checked={consentimento} onChange={(e) => setConsentimento(e.target.checked)} className="mt-0.5 h-5 w-5 shrink-0 accent-[#0B6FD8]" />
                     <span>

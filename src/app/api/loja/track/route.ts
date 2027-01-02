@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
       tipo, sessaoUid, pagina, produtoId, aparelhoId, lacradoModeloId, origem, utmMedium, utmCampaign,
       utmSource, utmContent, utmTerm, fbclid, gclid, fbc, fbp,
     } = body as {
-      tipo: "pageview" | "product_view" | "add_to_cart" | "comprar_agora_click" | "ping" | "checkout_view" | "checkout_started" | "payment_selected" | "payment_success" | "payment_failed" | "lead" | "contact";
+      tipo: "pageview" | "product_view" | "add_to_cart" | "comprar_agora_click" | "ping" | "checkout_view" | "checkout_started" | "payment_selected" | "payment_success" | "payment_failed" | "lead" | "contact" | "funil_inicio";
       sessaoUid: string;
       pagina?: string;
       produtoId?: string;

@@ -1,81 +1,102 @@
 import Link from "next/link";
-import { CreditCard, Users, Settings, TrendingUp, Plus, ClipboardList } from "lucide-react";
-import { obterDashboardCrediario, listarPropostas } from "@/services/crediario/crediario.service";
-import { formatCurrency, formatDate } from "@/utils";
+import { ArrowRight, ClipboardList, CreditCard, Plus, Settings, TrendingUp, Users, Wallet } from "lucide-react";
+import { exigirCargo } from "@/lib/auth/exigir-cargo";
+import { buttonVariants } from "@/components/ui/button";
+import { Metrica, Painel, StatusBadge } from "@/components/crediario-inteligente/ui";
+import { calcularIndicadores, listarAtendimentos } from "@/services/crediario-inteligente/ci.service";
+import { formatCurrency, formatDateTime } from "@/utils";
 
-const LABEL_STATUS: Record<string, string> = {
-  em_analise: "Em análise", aprovada: "Aprovada", reprovada: "Reprovada", convertida_contrato: "Virou contrato", cancelada: "Cancelada",
-};
+export const metadata = { title: "Crediário Inteligente" };
+export const dynamic = "force-dynamic";
 
-export default async function CrediarioDashboardPage() {
-  const [dashboard, propostas] = await Promise.all([obterDashboardCrediario(), listarPropostas()]);
+const ATALHOS = [
+  { href: "/crediario/atendimentos?aba=andamento", rotulo: "Atendimentos em andamento" },
+  { href: "/crediario/atendimentos?aba=analise", rotulo: "Análises de crédito" },
+  { href: "/crediario/atendimentos?aba=aprovadas", rotulo: "Propostas aprovadas" },
+  { href: "/crediario/atendimentos?aba=contratos", rotulo: "Contratos" },
+  { href: "/crediario/aparelhos", rotulo: "Aparelhos e condições" },
+  { href: "/crediario/encomendas", rotulo: "Aparelhos encomendados" },
+  { href: "/crediario/atendimentos?aba=entregas", rotulo: "Entregas pendentes" },
+];
+
+export default async function CrediarioInteligentePage() {
+  const auth = await exigirCargo(["admin", "gerente", "vendedor"]);
+  const ehGestao = auth.permitido && (auth.cargo === "admin" || auth.cargo === "gerente");
+  const [ind, recentes] = await Promise.all([calcularIndicadores(ehGestao), listarAtendimentos({ limite: 8 })]);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <CreditCard className="h-5 w-5 text-primary" />
-          <div>
-            <h1 className="font-display text-xl font-semibold text-foreground">Crediário Neotec</h1>
-            <p className="text-sm text-muted-foreground">Locação de aparelhos com opção de aquisição</p>
-          </div>
+        <div>
+          <h1 className="font-display text-2xl font-semibold tracking-tight">Crediário Inteligente</h1>
+          <p className="text-sm text-muted-foreground">Orçamento do cliente → aparelhos que cabem → análise → contrato → entrega.</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/crediario/fiadores" className="flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"><Users className="h-3.5 w-3.5" />Fiadores</Link>
-          <Link href="/crediario/pre-analises" className="flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"><ClipboardList className="h-3.5 w-3.5" />Pré-análises</Link>
-          <Link href="/crediario/risco" className="flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"><TrendingUp className="h-3.5 w-3.5" />Risco</Link>
-          <Link href="/crediario/configuracoes" className="flex items-center gap-1 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-foreground hover:bg-secondary"><Settings className="h-3.5 w-3.5" />Configurações</Link>
-          <Link href="/crediario/propostas/nova" className="flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"><Plus className="h-3.5 w-3.5" />Nova análise</Link>
-        </div>
+        <Link href="/crediario/simulacao/nova" className={buttonVariants({ size: "lg" })}><Plus className="h-4 w-4" />Nova simulação</Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <CardMetrica label="Carteira ativa" valor={String(dashboard.carteiraAtiva)} />
-        <CardMetrica label="Valor contratado" valor={formatCurrency(dashboard.valorContratado)} />
-        <CardMetrica label="Recebido" valor={formatCurrency(dashboard.recebido)} destaque />
-        <CardMetrica label="Em atraso" valor={formatCurrency(dashboard.emAtraso)} alerta={dashboard.emAtraso > 0} />
-        <CardMetrica label="A receber" valor={formatCurrency(dashboard.valorAReceber)} />
-        <CardMetrica label="Taxa de inadimplência" valor={`${dashboard.taxaInadimplencia}%`} alerta={dashboard.taxaInadimplencia > 10} />
-        <CardMetrica label="Exposição total" valor={formatCurrency(dashboard.exposicaoTotal)} />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+        <Metrica rotulo="Simulações do mês" valor={String(ind.simulacoesMes)} />
+        <Metrica rotulo="Clientes em análise" valor={String(ind.emAnalise)} />
+        <Metrica rotulo="Aprovações" valor={String(ind.aprovacoes)} />
+        <Metrica rotulo="Contratos assinados" valor={String(ind.contratosAssinados)} />
+        <Metrica rotulo="Vendas concluídas" valor={String(ind.vendasConcluidas)} tom="bom" />
+        <Metrica rotulo="Aguardando chegada" valor={String(ind.aguardandoChegada)} />
       </div>
-
-      <div className="rounded-2xl border border-black/[0.06] bg-white shadow-sm">
-        <div className="border-b border-black/[0.06] p-3">
-          <h2 className="text-sm font-semibold text-foreground">Propostas recentes</h2>
+      {ehGestao && (
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          <Metrica rotulo="Capital investido" valor={formatCurrency(ind.capitalInvestido ?? 0)} detalhe="Custo real dos aparelhos contratados" />
+          <Metrica rotulo="Capital recuperado" valor={formatCurrency(ind.capitalRecuperado ?? 0)} detalhe="Só valores confirmados" tom="bom" />
+          <Metrica rotulo="Antecipado pelo banco" valor={formatCurrency(ind.antecipadoLiquido ?? 0)} detalhe="Líquido, já disponível" />
+          <Metrica rotulo="A receber (previsto)" valor={formatCurrency(ind.aReceber ?? 0)} detalhe="Ainda não confirmado" />
         </div>
-        <div className="overflow-x-auto"><table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-black/[0.06] text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-              <th className="p-3 font-medium">Cliente</th>
-              <th className="p-3 font-medium">Score</th>
-              <th className="p-3 font-medium">Classe</th>
-              <th className="p-3 font-medium">Status</th>
-              <th className="p-3 font-medium">Criado</th>
-            </tr>
-          </thead>
-          <tbody>
-            {propostas.slice(0, 10).map((p) => (
-              <tr key={p.id} className="border-b border-black/[0.04] last:border-0 hover:bg-secondary/30">
-                <td className="p-3"><Link href={`/crediario/propostas/${p.id}`} className="font-medium text-primary hover:underline">{p.cliente_nome}</Link></td>
-                <td className="p-3 text-muted-foreground">{p.score_neotec ?? "—"}</td>
-                <td className="p-3 text-muted-foreground">{p.classe_nome ?? "—"}</td>
-                <td className="p-3 text-muted-foreground">{LABEL_STATUS[p.status] ?? p.status}</td>
-                <td className="p-3 text-xs text-muted-foreground">{formatDate(p.created_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table></div>
-        {propostas.length === 0 && <p className="py-10 text-center text-xs text-muted-foreground">Nenhuma proposta criada ainda.</p>}
-      </div>
-    </div>
-  );
-}
+      )}
 
-function CardMetrica({ label, valor, destaque, alerta }: { label: string; valor: string; destaque?: boolean; alerta?: boolean }) {
-  return (
-    <div className="flex flex-col gap-1.5 rounded-2xl border border-black/[0.06] bg-white p-4 shadow-sm">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      <span className={`font-display text-lg font-bold ${alerta ? "text-danger" : destaque ? "text-success" : "text-foreground"}`}>{valor}</span>
+      <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+        <Painel titulo="Atendimentos recentes" acao={<Link href="/crediario/atendimentos" className="text-xs font-medium text-primary hover:underline">Ver todos</Link>}>
+          {recentes.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">Nenhum atendimento ainda. Comece por “Nova simulação”.</p>
+          ) : (
+            <ul className="divide-y divide-border">
+              {recentes.map((a) => (
+                <li key={a.id}>
+                  <Link href={`/crediario/atendimentos/${a.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 hover:bg-secondary/40">
+                    <span className="w-12 shrink-0 text-xs tabular-nums text-muted-foreground">nº {a.numero}</span>
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{a.cliente?.nome ?? "Cliente"}</span>
+                    <span className="hidden truncate text-xs text-muted-foreground sm:inline">{a.aparelho_descricao ?? "Sem aparelho escolhido"}</span>
+                    <StatusBadge status={a.status} />
+                    <span className="w-full text-[11px] text-muted-foreground sm:w-auto">{formatDateTime(a.updated_at)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Painel>
+
+        <div className="flex flex-col gap-4">
+          <Painel titulo="Atalhos">
+            <ul className="flex flex-col">
+              {ATALHOS.map((a) => (
+                <li key={a.href}><Link href={a.href} className="flex items-center justify-between rounded-lg px-2 py-2 text-sm hover:bg-secondary">{a.rotulo}<ArrowRight className="h-4 w-4 text-muted-foreground" aria-hidden /></Link></li>
+              ))}
+            </ul>
+          </Painel>
+          <Painel titulo="Crediário próprio (anterior)">
+            <p className="mb-2 text-xs text-muted-foreground">Ferramentas do crediário com score próprio continuam disponíveis.</p>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { href: "/crediario/carteira", rotulo: "Carteira", icone: Wallet },
+                { href: "/crediario/propostas/nova", rotulo: "Análise (score)", icone: CreditCard },
+                { href: "/crediario/pre-analises", rotulo: "Pré-análises do site", icone: ClipboardList },
+                { href: "/crediario/fiadores", rotulo: "Fiadores", icone: Users },
+                { href: "/crediario/risco", rotulo: "Risco", icone: TrendingUp },
+                { href: "/crediario/configuracoes", rotulo: "Configurações", icone: Settings },
+              ].map((l) => (
+                <Link key={l.href} href={l.href} className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-secondary"><l.icone className="h-3.5 w-3.5" aria-hidden />{l.rotulo}</Link>
+              ))}
+            </div>
+          </Painel>
+        </div>
+      </div>
     </div>
   );
 }

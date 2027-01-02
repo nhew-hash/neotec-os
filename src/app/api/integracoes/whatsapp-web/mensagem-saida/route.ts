@@ -10,9 +10,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * existir, é eco do próprio envio (já registrado na hora de mandar,
  * ignora). Se não existir depois de algumas tentativas curtas (dá tempo
  * do envio pelo Neotec OS terminar de gravar, evitando falso positivo
- * por corrida), é mensagem nova, vinda do celular direto — grava e
- * pausa a IA (mesma regra de "assumir conversa" que já existe pro envio
- * manual dentro do sistema).
+ * por corrida), é mensagem nova, vinda do celular direto — grava. Não
+ * pausa mais a IA: a régua do atendimento vê que a equipe respondeu e não
+ * entra (e volta se a equipe parar de responder).
  */
 export async function POST(request: NextRequest) {
   if (!bridgeAutenticado(request)) {
@@ -73,7 +73,7 @@ export async function POST(request: NextRequest) {
     .from("whatsapp_conversas")
     // Respondeu pelo celular = viu a conversa: zera as "não lidas" (antes
     // continuavam contando e inflavam "clientes aguardando resposta").
-    .update({ ultima_mensagem_em: new Date().toISOString(), ia_pausada: true, nao_lidas: 0 })
+    .update({ ultima_mensagem_em: new Date().toISOString(), nao_lidas: 0 })
     .eq("id", conversa.id);
 
   return NextResponse.json({ ok: true, registradoDoCelular: true });

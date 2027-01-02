@@ -46,7 +46,7 @@ describe("mensagens do WhatsApp", () => {
     expect(m).toContain("Modelo do usado: iPhone 12 Pro Max 128 GB");
     expect(m).toContain("Valor mensal disponível: R$ 300 a R$ 400");
     expect(m).toContain("Modelo desejado: iPhone 15");
-    expect(m).toContain("Gostaria de agendar uma visita presencial.");
+    expect(m).toContain("Quero fazer minha análise.");
   });
   it("quero meu iPhone junta as duas formas de pagamento", () => {
     const m = mensagemWhatsapp({ funil: "quero_meu_iphone", respostas: { objetivo: "trocar", possuiIphone: true, modeloAtual: "iPhone 11", entrada: "iphone_usado", pagamentos: ["pix", "entrada_cartao"], modeloDesejado: "iphone_pro" } }, "Bia");

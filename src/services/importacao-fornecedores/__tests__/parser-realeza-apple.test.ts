@@ -118,3 +118,13 @@ describe("título de seção colado no primeiro produto", () => {
     expect(itens.map((i) => i.modeloCanonico)).toEqual(expect.arrayContaining(["iPad 11", "MacBook Neo"]));
   });
 });
+
+describe("parser-realeza-apple — iPhone colado no número", () => {
+  it("'iPhone15 128GB⚫️🔵 3799' entra como iPhone 15 (antes era descartado como comentário)", () => {
+    const r = parseRealezaAppleLacrados("*APPLE LACRADO 1 ano de garantia pela apple*\n\niPhone15 128GB⚫️🔵 3799\n\niPhone 13 128GB⚫️ 3199");
+    const i15 = r.itens.filter((i) => i.modeloCanonico === "iPhone 15");
+    expect(i15).toHaveLength(2);
+    expect(i15.every((i) => i.precoFornecedor === 3799 && i.armazenamentoGb === 128)).toBe(true);
+    expect(r.descartados.filter((d) => d.motivo === "comentario")).toHaveLength(0);
+  });
+});

@@ -44,6 +44,8 @@ export interface MetaCapiEventoInput {
   eventSourceUrl: string;
   userData: MetaCapiUserData;
   customData?: Record<string, unknown>;
+  /** Padrão "website". Venda no balcão da loja usa "physical_store" (Fase 283). */
+  actionSource?: "website" | "physical_store";
 }
 
 async function obterConfiguracao(): Promise<{ pixelId: string; accessToken: string } | null> {
@@ -85,7 +87,7 @@ export async function enviarEventoMetaCapi(input: MetaCapiEventoInput): Promise<
           event_name: input.eventName,
           event_time: Math.floor(Date.now() / 1000),
           event_id: input.eventId,
-          action_source: "website",
+          action_source: input.actionSource ?? "website",
           event_source_url: input.eventSourceUrl,
           user_data: userData,
           custom_data: input.customData ?? {},

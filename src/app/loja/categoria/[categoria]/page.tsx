@@ -38,7 +38,7 @@ export default async function LojaCategoriaPage({ params }: { params: Promise<{ 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10">
       <h1 className="mb-1 font-display text-section-title text-foreground">{labelCategoria(categoria)}</h1>
-      <p className="mb-8 text-sm text-muted-foreground">{total} produto(s) disponível(is)</p>
+      <p className="mb-8 text-sm text-muted-foreground">{total} {total === 1 ? "produto disponível" : "produtos disponíveis"}</p>
 
       {total === 0 ? (
         <p className="py-16 text-center text-sm text-muted-foreground">Nenhum produto nessa categoria no momento.</p>

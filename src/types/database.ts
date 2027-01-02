@@ -406,7 +406,7 @@ export interface Garantia {
 
 // ---- Fase 7: Investidores e Consignação ----
 
-export type TipoMovimentoInvestidor = "aporte" | "saque";
+export type TipoMovimentoInvestidor = "aporte" | "saque" | "retorno" | "reinvestimento";
 
 export interface Investidor {
   id: string;
@@ -415,6 +415,8 @@ export interface Investidor {
   telefone: string | null;
   observacoes: string | null;
   ativo: boolean;
+  /** Fase 289: token do link aberto; null = desligado. */
+  link_token?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -438,6 +440,28 @@ export interface InvestidorResumo {
   lucro: number;
   capital_livre: number;
   rentabilidade_pct: number;
+  // Fase 287
+  total_retornos: number;
+  total_reinvestido: number;
+  capital_atual: number;
+  qtd_vendas: number;
+  lucro_vendas: number;
+}
+
+export interface InvestidorVenda {
+  id: string;
+  investidor_id: string;
+  data: string;
+  aparelho: string;
+  valor_compra: number | null;
+  valor_venda: number | null;
+  lucro_investidor: number;
+  simulada: boolean;
+  /** Fase 288: vendido = venda feita; em_estoque = telefone dele ainda na loja. */
+  status: "vendido" | "em_estoque";
+  observacao: string | null;
+  usuario_id: string | null;
+  created_at: string;
 }
 
 export type StatusConsignacao = "aguardando" | "vendido" | "devolvido";
@@ -626,6 +650,7 @@ export interface ConfiguracaoIA {
   ativo: boolean;
   atendimento_automatico_ativo: boolean;
   numero_vendedor_perguntas: string | null;
+  numero_aviso_equipe_horario?: string | null;
   temperatura: number;
   limite_tokens: number;
   prompt_sistema: string | null;

@@ -25,7 +25,9 @@ import type { ItemDescartado, ItemExtraido, ResultadoParser } from "./tipos";
 type TipoListaAppleLacrado = "apple_lacrados" | "apple_mac_ipad_airpods";
 
 export function parseRealezaAppleLacrados(textoOriginal: string, tipoLista: TipoListaAppleLacrado = "apple_lacrados"): ResultadoParser {
-  const blocos = dividirEmBlocos(textoOriginal);
+  // "iPhone15 128GB" (sem espaço) virava comentário e a linha toda era
+  // descartada: o iPhone 15 nunca subia. Separa o número do nome.
+  const blocos = dividirEmBlocos(textoOriginal.replace(/\b(iphone)(?=\d)/gi, "$1 "));
   const itens: ItemExtraido[] = [];
   const descartados: ItemDescartado[] = [];
 

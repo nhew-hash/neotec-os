@@ -1,3 +1,4 @@
+import { NOME_ASSINATURA_IA } from "@/services/whatsapp/assinatura";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { executarPromptIA } from "@/services/ia/ia.service";
 import { enviarMensagemIA } from "@/services/whatsapp/whatsapp.service";
@@ -49,6 +50,14 @@ export async function processarFollowupsDeVenda(): Promise<{ processados: number
   if (!configuracao?.ativo || !configuracao?.atendimento_automatico_ativo) {
     return { processados: 0, enviados: 0, bloqueados };
   }
+
+  // Desde 23/12 os follow-ups do WhatsApp são da régua nova do atendimento
+  // (atendimento-agendador.service.ts: 1 follow-up em 2h, pergunta de
+  // encerrar em 1 dia, máximo 3 dias). Esta sequência antiga (D+0/D+1/D+3/D+5,
+  // a que mandou "Oi {nome}" em setembro) não roda mais junto pra não
+  // mandar mensagem dobrada pro cliente.
+  bloqueados.substituido_pela_regua_do_atendimento = 1;
+  if (bloqueados.substituido_pela_regua_do_atendimento) return { processados: 0, enviados: 0, bloqueados };
 
   if (modo !== "automatico") {
     bloqueados.modo_assistente = 1;
@@ -134,7 +143,7 @@ export async function processarFollowupsDeVenda(): Promise<{ processados: number
     );
 
     try {
-      await enviarMensagemIA({ conversaId: conversa.id, telefone: conversa.telefone, texto: mensagem, jidEnvio: conversa.jid_envio });
+      await enviarMensagemIA({ conversaId: conversa.id, telefone: conversa.telefone, texto: mensagem, jidEnvio: conversa.jid_envio, assinatura: NOME_ASSINATURA_IA });
     } catch (err) {
       // Falhou o envio: devolve a etapa pra tentar de novo na próxima execução.
       await supabase.from("crm_cards").update({ sequencia_followup: card.sequencia_followup }).eq("id", card.id).eq("sequencia_followup", proximoEstagio.numero);

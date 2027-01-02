@@ -1,9 +1,9 @@
+import { assinarMensagem, nomeAssinaturaUsuario } from "./assinatura";
 import { after } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { registrarLog } from "./whatsapp.logs";
 import { processarAutomacaoNovaMensagem } from "./whatsapp.automacao";
-import { processarRespostaIA } from "@/services/ia/ia-atendimento-orquestrador.service";
 import { uploadMidiaWhatsapp, extensaoPorMimeType } from "./whatsapp-midia.service";
 import { getActiveProvider } from "./providers/provider-resolver";
 import { paraFormatoInternacionalBR, paraFormatoLocalBR } from "@/utils/telefone";
@@ -206,17 +206,21 @@ export async function enviarMensagem(input: {
     .eq("id", input.conversaId)
     .maybeSingle();
 
+  // Assina com o primeiro nome de quem está logado (regra do dono, 30/12).
+  const { data: usuario } = await supabase.from("usuarios").select("nome, cargo").eq("id", input.usuarioId).maybeSingle();
+  const texto = assinarMensagem(nomeAssinaturaUsuario(usuario), input.texto);
+
   const provider = await getActiveProvider();
   const resultado = await provider.enviarTexto(
     paraFormatoInternacionalBR(input.telefone),
-    input.texto,
+    texto,
     conversa?.jid_envio ?? undefined
   );
 
   await registrarLog({
     direcao: "saida",
     evento: "enviar_texto",
-    payload: { telefone: input.telefone, texto: input.texto, provider: provider.nome },
+    payload: { telefone: input.telefone, texto, provider: provider.nome },
     sucesso: resultado.enviado,
     erro: resultado.motivo,
   });
@@ -227,7 +231,7 @@ export async function enviarMensagem(input: {
       conversa_id: input.conversaId,
       direcao: "saida",
       tipo: "texto",
-      conteudo: input.texto,
+      conteudo: texto,
       status_entrega: resultado.enviado ? "enviado" : "erro",
       whatsapp_message_id: resultado.whatsappMessageId ?? null,
       enviado_por: input.usuarioId,
@@ -238,13 +242,14 @@ export async function enviarMensagem(input: {
   if (error) throw new Error(`Não foi possível registrar a mensagem: ${error.message}`);
   const mensagem: MensagemEnviada = { ...(data as unknown as WhatsappMensagem), motivoFalha: resultado.enviado ? null : resultado.motivo ?? "provedor recusou o envio" };
 
-  // Humano mandou mensagem nesta conversa — pausa a IA de atendimento
-  // aqui automaticamente. É um "assumir conversa" implícito: se alguém
-  // da equipe está respondendo na mão, a IA não deveria continuar
-  // respondendo em paralelo na mesma conversa.
+  // Humano respondeu: NÃO pausa mais a IA pra sempre (regra do dono, 21/12).
+  // A régua do atendimento (atendimento-regua.ts) só entra quando o cliente
+  // fica 6 minutos sem resposta de ninguém — se a equipe está respondendo,
+  // a IA não entra; se a equipe para, a IA volta. "Pausar IA" no chat
+  // continua funcionando pra tirar a IA de uma conversa de vez.
   await supabase
     .from("whatsapp_conversas")
-    .update({ ultima_mensagem_em: new Date().toISOString(), ia_pausada: true })
+    .update({ ultima_mensagem_em: new Date().toISOString() })
     .eq("id", input.conversaId);
 
   return mensagem;
@@ -262,6 +267,10 @@ export async function enviarMensagemIA(input: {
   telefone: string;
   texto: string;
   jidEnvio?: string | null;
+  /** Régua do atendimento (responder/followup/encerrar) — é o que a régua usa pra saber em que etapa a conversa está. */
+  iaTipo?: "responder" | "followup" | "encerrar" | null;
+  /** Nome na primeira linha ("*Aline:*"). Só pra mensagem de cliente; aviso pra equipe vai sem. */
+  assinatura?: string | null;
 }): Promise<WhatsappMensagem> {
   // Service Role — mesma razão da Fase 37/38: roda dentro do
   // processamento de webhook, sem sessão de usuário. Com o client de
@@ -269,12 +278,13 @@ export async function enviarMensagemIA(input: {
   // envio pelo WhatsApp já ter dado certo.
   const supabase = createAdminClient();
   const provider = await getActiveProvider();
-  const resultado = await provider.enviarTexto(paraFormatoInternacionalBR(input.telefone), input.texto, input.jidEnvio ?? undefined);
+  const texto = input.assinatura ? assinarMensagem(input.assinatura, input.texto) : input.texto;
+  const resultado = await provider.enviarTexto(paraFormatoInternacionalBR(input.telefone), texto, input.jidEnvio ?? undefined);
 
   await registrarLog({
     direcao: "saida",
     evento: "enviar_texto_ia",
-    payload: { telefone: input.telefone, texto: input.texto, provider: provider.nome },
+    payload: { telefone: input.telefone, texto, provider: provider.nome },
     sucesso: resultado.enviado,
     erro: resultado.motivo,
   });
@@ -285,10 +295,11 @@ export async function enviarMensagemIA(input: {
       conversa_id: input.conversaId,
       direcao: "saida",
       tipo: "texto",
-      conteudo: input.texto,
+      conteudo: texto,
       status_entrega: resultado.enviado ? "enviado" : "erro",
       whatsapp_message_id: resultado.whatsappMessageId ?? null,
       enviado_por_ia: true,
+      ...(input.iaTipo ? { ia_tipo: input.iaTipo } : {}),
     })
     .select("*")
     .single();
@@ -372,7 +383,7 @@ export async function enviarMensagemComMidia(input: {
 
   await supabase
     .from("whatsapp_conversas")
-    .update({ ultima_mensagem_em: new Date().toISOString(), ia_pausada: true })
+    .update({ ultima_mensagem_em: new Date().toISOString() })
     .eq("id", input.conversaId);
 
   return { ...(data as unknown as WhatsappMensagem), motivoFalha: resultado.enviado ? null : resultado.motivo ?? "provedor recusou o envio" };
@@ -439,7 +450,7 @@ export async function enviarFotoCatalogo(input: {
 
   await supabase
     .from("whatsapp_conversas")
-    .update({ ultima_mensagem_em: new Date().toISOString(), ia_pausada: true })
+    .update({ ultima_mensagem_em: new Date().toISOString() })
     .eq("id", input.conversaId);
 
   return { ...(data as unknown as WhatsappMensagem), motivoFalha: resultado.enviado ? null : resultado.motivo ?? "provedor recusou o envio" };
@@ -542,6 +553,12 @@ export async function receberMensagemNormalizada(msg: MensagemRecebidaNormalizad
   // Antes de qualquer outra coisa: essa mensagem é o vendedor
   // respondendo uma pergunta que a IA fez? Se for, não é um lead novo,
   // não roda automação nenhuma — vai direto pro fluxo de resposta.
+  // Julya/Nhew respondendo "1 6917" / "2 6917" (quem continua o atendimento)?
+  if (msg.tipo === "texto") {
+    const { tentarDecisaoEquipe } = await import("@/services/ia/atendimento-decisao-equipe.service");
+    if (await tentarDecisaoEquipe(msg.telefone, msg.conteudo)) return;
+  }
+
   const { data: configIA } = await supabase.from("configuracoes_ia").select("numero_vendedor_perguntas").maybeSingle();
   if (configIA?.numero_vendedor_perguntas) {
     const telefoneLocalRecebido = paraFormatoLocalBR(msg.telefone);
@@ -627,16 +644,9 @@ export async function receberMensagemNormalizada(msg: MensagemRecebidaNormalizad
     console.error("Falha na automação de nova mensagem:", err);
   }
 
-  // IA de Atendimento — busca a conversa de novo porque a automação
-  // acima pode ter setado card_id/cliente_id que não existiam antes.
-  try {
-    const { data: conversaAtualizada } = await supabase.from("whatsapp_conversas").select("*").eq("id", conversa.id).maybeSingle();
-    if (conversaAtualizada) {
-      await processarRespostaIA(conversaAtualizada, msg.conteudo);
-    }
-  } catch (err) {
-    console.error("Falha na IA de atendimento:", err);
-  }
+  // IA de Atendimento: não responde mais na hora. Quem responde é o
+  // agendador (/api/cron/ia-atendimento, a cada minuto), 1 minuto depois
+  // (2 se a equipe está na conversa) — ver atendimento-agendador.service.ts.
 }
 
 type AdminClient = ReturnType<typeof createAdminClient>;

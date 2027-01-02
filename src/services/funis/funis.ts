@@ -187,7 +187,7 @@ export function mensagemWhatsapp(l: RespostasFunil, nome: string): string {
       ...(modeloBoleto(r.modeloDesejado) ? [`Parcela anunciada: a partir de ${formatarReais(modeloBoleto(r.modeloDesejado)!.aPartirDe)}/mês`] : []),
       ...(r.cidade?.trim() ? [`Cidade: ${r.cidade.trim()}`] : []),
       "",
-      "Gostaria de agendar uma visita presencial.",
+      "Quero fazer minha análise.",
     ].join("\n");
   }
   if (l.funil === "quero_meu_iphone") {

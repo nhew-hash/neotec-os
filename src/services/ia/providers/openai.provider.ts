@@ -31,12 +31,13 @@ export class OpenAIProvider implements AIProvider {
       }
     }
 
-    const corpo: Record<string, unknown> = {
-      model: this.modelo,
-      messages: mensagens,
-      temperature: input.temperatura ?? 0.2,
-      max_tokens: input.maxTokens ?? 4000,
-    };
+    // Modelos de raciocínio (gpt-5.x, gpt-6.x, o-series) recusam `temperature`
+    // e `max_tokens`: usam `max_completion_tokens`, que também conta o
+    // raciocínio — por isso o piso de 4000 pra não cortar a resposta.
+    const raciocinio = /^(gpt-[5-9]|o\d)/i.test(this.modelo);
+    const corpo: Record<string, unknown> = raciocinio
+      ? { model: this.modelo, messages: mensagens, max_completion_tokens: Math.max(input.maxTokens ?? 4000, 4000) }
+      : { model: this.modelo, messages: mensagens, temperature: input.temperatura ?? 0.2, max_tokens: input.maxTokens ?? 4000 };
 
     if (input.formatoJson) {
       corpo.response_format = { type: "json_object" };

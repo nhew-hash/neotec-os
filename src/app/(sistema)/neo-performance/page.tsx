@@ -57,6 +57,8 @@ export default async function NeoPerformancePage() {
         <Link href="/neo-performance/system-health" className="text-primary hover:underline">System Health</Link>
         <span className="text-muted-foreground">·</span>
         <Link href="/neo-performance/oportunidades" className="text-primary hover:underline">Oportunidades</Link>
+        <span className="text-muted-foreground">·</span>
+        <Link href="/neo-performance/neotec-empresas" className="text-primary hover:underline">NEOTEC EMPRESAS</Link>
       </div>
 
       {alertas.length > 0 && (

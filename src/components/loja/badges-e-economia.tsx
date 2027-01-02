@@ -44,7 +44,7 @@ export function PrecoComEconomia({ precoAtual, precoAntigo, tamanho = "grande" }
     <div>
       {temEconomia && <span className="text-xs text-muted-foreground line-through">{formatCurrency(precoAntigo!)}</span>}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className={tamanho === "grande" ? "font-display text-3xl font-bold text-foreground" : "text-base font-bold text-foreground"}>
+        <span className={tamanho === "grande" ? "font-display text-3xl font-bold tabular-nums text-foreground" : "text-base font-bold tabular-nums text-foreground"}>
           {formatCurrency(precoAtual)}
         </span>
         {temEconomia && tamanho === "grande" && (

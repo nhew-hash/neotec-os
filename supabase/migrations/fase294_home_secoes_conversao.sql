@@ -1,4 +1,4 @@
--- Fase 283: blocos de conversão da página principal da loja
+-- Fase 294: blocos de conversão da página principal da loja
 -- (faixa de benefícios, "quanto fica a parcela" do boleto, como funciona,
 -- comparação e dúvidas). Textos e valores vêm do código (src/config/boleto.ts).
 alter type tipo_secao_home add value if not exists 'faixa_beneficios';
