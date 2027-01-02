@@ -84,31 +84,48 @@ describe("régua do atendimento", () => {
     expect(decidirAcaoRegua(aberta, so("audio"), new Date(brt(24, 10, 30))).acao).toBe("nada");
   });
 
-  it("follow-up em 2h, pergunta de encerrar 1 dia depois, e para", () => {
-    const conversa = [msg("entrada", brt(22, 10, 0), "quanto o 13?"), msg("saida", brt(22, 10, 3), "a partir de R$1.649")];
-    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(22, 11, 0))).acao).toBe("nada");
-    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(22, 12, 5))).acao).toBe("followup");
+  it("três toques: 2h depois, manhã seguinte e uns 3 dias depois, e para", () => {
+    // 04/01/2027 é segunda
+    const d = (dia: number, h: number, m = 0) => new Date(Date.UTC(2027, 0, dia, h + 3, m)).toISOString();
+    const conversa = [msg("entrada", d(4, 10, 0), "quanto o 13?"), msg("saida", d(4, 10, 3), "a partir de R$1.649")];
+    expect(decidirAcaoRegua(aberta, conversa, new Date(d(4, 11, 0))).acao).toBe("nada");
+    expect(decidirAcaoRegua(aberta, conversa, new Date(d(4, 12, 5))).acao).toBe("followup");
 
-    const comFollowup = [...conversa, msg("saida", brt(22, 12, 5), "E aí, vem ver?", { enviado_por_ia: true, ia_tipo: "followup" })];
-    expect(decidirAcaoRegua(aberta, comFollowup, new Date(brt(23, 11, 0))).acao).toBe("nada");
-    expect(decidirAcaoRegua(aberta, comFollowup, new Date(brt(23, 12, 10))).acao).toBe("encerrar");
+    const toque1 = [...conversa, msg("saida", d(4, 12, 5), "Ficou alguma dúvida do 13?", { enviado_por_ia: true, ia_tipo: "followup" })];
+    expect(decidirAcaoRegua(aberta, toque1, new Date(d(4, 18, 0))).acao).toBe("nada");
+    const segundo = decidirAcaoRegua(aberta, toque1, new Date(d(5, 9, 1)));
+    expect(segundo).toMatchObject({ acao: "followup", chave: `${conversa[0].id}:followup2` });
 
-    const encerrada = [...comFollowup, msg("saida", brt(23, 12, 10), "Posso encerrar?", { enviado_por_ia: true, ia_tipo: "encerrar" })];
-    expect(decidirAcaoRegua(aberta, encerrada, new Date(brt(24, 15, 0))).acao).toBe("nada");
+    const toque2 = [...toque1, msg("saida", d(5, 9, 1), "Tenho o 13 a partir de R$1.649", { enviado_por_ia: true, ia_tipo: "followup" })];
+    expect(decidirAcaoRegua(aberta, toque2, new Date(d(6, 10, 0))).acao).toBe("nada");
+    expect(decidirAcaoRegua(aberta, toque2, new Date(d(7, 9, 1))).acao).toBe("encerrar");
+
+    const fim = [...toque2, msg("saida", d(7, 9, 1), "Separei uma opção pra você", { enviado_por_ia: true, ia_tipo: "encerrar" })];
+    expect(decidirAcaoRegua(aberta, fim, new Date(d(8, 15, 0))).acao).toBe("nada");
   });
 
-  it("follow-up que a Julya fez na mão conta: IA não manda outro, só pergunta de encerrar 1 dia depois", () => {
+  it("toque que cai no fim de semana espera a segunda", () => {
+    const d = (dia: number, h: number, m = 0) => new Date(Date.UTC(2027, 0, dia, h + 3, m)).toISOString();
+    // sexta 08/01
+    const conversa = [msg("entrada", d(8, 10, 0), "tem o 15?"), msg("saida", d(8, 10, 3), "tem sim"), msg("saida", d(8, 12, 30), "Ficou dúvida do 15?", { enviado_por_ia: true, ia_tipo: "followup" })];
+    expect(decidirAcaoRegua(aberta, conversa, new Date(d(9, 10, 0))).acao).toBe("nada");
+    expect(decidirAcaoRegua(aberta, conversa, new Date(d(10, 10, 0))).acao).toBe("nada");
+    expect(decidirAcaoRegua(aberta, conversa, new Date(d(11, 9, 1))).acao).toBe("followup");
+  });
+
+  it("follow-up que a Julya fez na mão conta como 1º toque: a IA manda o 2º na manhã seguinte", () => {
+    const d = (dia: number, h: number, m = 0) => new Date(Date.UTC(2027, 0, dia, h + 3, m)).toISOString();
     const conversa = [
-      msg("entrada", brt(22, 12, 2), "iPhone 13"),
-      msg("saida", brt(22, 13, 45), "a partir de R$1.649"),
-      msg("saida", brt(22, 18, 39), "Conseguiu ver o valor do 13?"),
+      msg("entrada", d(4, 12, 2), "iPhone 13"),
+      msg("saida", d(4, 13, 45), "a partir de R$1.649"),
+      msg("saida", d(4, 18, 39), "Conseguiu ver o valor do 13?"),
     ];
-    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(23, 9, 0))).acao).toBe("nada");
-    expect(decidirAcaoRegua(aberta, conversa, new Date(brt(23, 18, 40))).acao).toBe("encerrar");
+    expect(decidirAcaoRegua(aberta, conversa, new Date(d(4, 18, 50))).acao).toBe("nada");
+    expect(decidirAcaoRegua(aberta, conversa, new Date(d(5, 9, 1))).acao).toBe("followup");
   });
 
-  it("nada depois de 3 dias da última mensagem do cliente", () => {
-    const conversa = [msg("entrada", brt(19, 10, 0)), msg("saida", brt(19, 10, 3))];
+  it("nada depois de 7 dias da última mensagem do cliente", () => {
+    const conversa = [msg("entrada", brt(15, 10, 0)), msg("saida", brt(15, 10, 3))];
     expect(decidirAcaoRegua(aberta, conversa, new Date(brt(23, 10, 0))).acao).toBe("nada");
   });
 
