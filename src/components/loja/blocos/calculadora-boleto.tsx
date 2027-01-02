@@ -20,7 +20,7 @@ export function CalculadoraBoleto({ fotos, titulo, entregues }: { fotos: Record<
       <div className="pointer-events-none absolute -bottom-28 -left-16 h-72 w-72 rounded-full bg-[#0B6FD8]/30 blur-3xl" aria-hidden />
       <div className="relative grid items-center gap-6 sm:grid-cols-[1.2fr_1fr]">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8EDB2C]">iPhone no boleto</p>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#8EDB2C]">iPhone seminovo no boleto</p>
           <h2 className="mt-2 font-display text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">{titulo}</h2>
           <p className="mt-4 text-sm text-white/70">{m.rotulo} · {m.parcelas}x de</p>
           <p className="font-display text-5xl font-bold tracking-tight sm:text-6xl">{formatarReais(m.parcela)}<span className="text-lg font-medium text-white/70">/mês</span></p>

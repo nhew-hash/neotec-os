@@ -69,7 +69,7 @@ export function ProdutoPdpCliente({
           <Link href={`/iphone-boleto?modelo=${boleto.valor}`}
             className="group flex items-center justify-between gap-3 rounded-2xl bg-[#0E2A47] p-4 text-white transition hover:brightness-110">
             <span>
-              <span className="block text-xs font-bold uppercase tracking-wider text-[#8EDB2C]">iPhone no boleto</span>
+              <span className="block text-xs font-bold uppercase tracking-wider text-[#8EDB2C]">Seminovo no boleto</span>
               <span className="block font-semibold">{boleto.parcelas}x de {formatarReais(boleto.parcela)}/mês</span>
               <span className="block text-xs text-white/70">+ caução de {formatarReais(boleto.caucao)} · sem usar o cartão</span>
             </span>

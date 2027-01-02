@@ -57,14 +57,14 @@ export function BlocoHero({ slides }: { slides: HeroSlide[] }) {
       onFocus={() => setPausado(true)}
       onBlur={() => setPausado(false)}
       className={`relative flex items-center overflow-hidden px-4 text-center ${
-        temImagem ? "aspect-[4/5] bg-[#0E2A47] py-16 sm:aspect-[2/1] sm:max-h-[640px] sm:w-full sm:py-32" : "bg-gradient-to-b from-[#F7F9FC] to-white py-20"
+        temImagem ? "aspect-[4/5] bg-[#F5F9FF] py-16 sm:aspect-[12/5] sm:max-h-[640px] sm:w-full sm:py-32" : "bg-gradient-to-b from-[#F7F9FC] to-white py-20"
       }`}
     >
       {temImagem ? (
         <>
           {slide.imagem_desktop_url && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={slide.imagem_desktop_url} alt={altImagem} fetchPriority={ehPrimeiro ? "high" : "auto"} className="absolute inset-0 hidden h-full w-full object-contain sm:block" />
+            <img src={slide.imagem_desktop_url} alt={altImagem} fetchPriority={ehPrimeiro ? "high" : "auto"} className="absolute inset-0 hidden h-full w-full object-cover sm:block" />
           )}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={slide.imagem_mobile_url ?? slide.imagem_desktop_url ?? ""} alt={altImagem} fetchPriority={ehPrimeiro ? "high" : "auto"} className="absolute inset-0 h-full w-full object-cover sm:hidden" />
