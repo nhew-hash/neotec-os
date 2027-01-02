@@ -1,5 +1,6 @@
 import { BlocoVitrineProdutos } from "./bloco-vitrine-produtos";
 import { BlocoBanner, BlocoCategorias, BlocoTradeIn, BlocoAssistencia, BlocoAvaliacoes, BlocoVideo, BlocoInstagram, BlocoTexto } from "./blocos-simples";
+import { BlocoFaixaBeneficios, BlocoSimuladorBoleto, BlocoComoFunciona, BlocoComparacao, BlocoDuvidas } from "./blocos-conversao";
 import type { HomeSecao } from "@/types";
 
 /**
@@ -18,6 +19,11 @@ export async function RenderizadorSecao({ secao }: { secao: HomeSecao }) {
     case "video": return <BlocoVideo secao={secao} />;
     case "instagram": return <BlocoInstagram secao={secao} />;
     case "texto": return <BlocoTexto secao={secao} />;
+    case "faixa_beneficios": return <BlocoFaixaBeneficios secao={secao} />;
+    case "simulador_boleto": return <BlocoSimuladorBoleto secao={secao} />;
+    case "como_funciona": return <BlocoComoFunciona secao={secao} />;
+    case "comparacao": return <BlocoComparacao secao={secao} />;
+    case "duvidas": return <BlocoDuvidas secao={secao} />;
     default: return null;
   }
 }

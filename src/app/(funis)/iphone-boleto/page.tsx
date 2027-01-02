@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
-import { FunilIphoneBoleto } from "@/components/funis/funis-config";
+import { BoletoSimulador } from "@/components/funis/boleto-simulador";
+import { fotosPorModeloBoleto } from "@/services/funis/fotos-modelos";
+
+export const revalidate = 600;
+
+const titulo = "iPhone no boleto em Araguari | Neotec";
+const descricao = "Conquiste seu iPhone com pagamento mensal: parcelas a partir de R$ 300 e entrada a partir de R$ 600. Análise pelo WhatsApp e retirada na Neotec, em Araguari.";
 
 export const metadata: Metadata = {
-  title: "iPhone no boleto em Araguari | Neotec",
-  description: "Conquiste seu iPhone pagando por mês, com entrada a partir de R$ 600. Análise pelo WhatsApp e retirada na Neotec, em Araguari.",
-  openGraph: { title: "iPhone no boleto em Araguari | Neotec", description: "Conquiste seu iPhone pagando por mês, com entrada a partir de R$ 600. Análise pelo WhatsApp e retirada na Neotec, em Araguari.", images: ["/logo-neotec.png"] },
+  title: titulo,
+  description: descricao,
+  openGraph: { title: titulo, description: descricao, images: ["/logo-neotec.png"] },
 };
 
-export default function Pagina() {
-  return <FunilIphoneBoleto />;
+export default async function Pagina({ searchParams }: { searchParams: Promise<{ modelo?: string }> }) {
+  const [{ modelo }, fotos] = await Promise.all([searchParams, fotosPorModeloBoleto()]);
+  return <BoletoSimulador fotos={fotos} modeloInicial={modelo ?? null} />;
 }

@@ -26,6 +26,11 @@ const TIPOS_SECAO: { valor: TipoSecaoHome; label: string }[] = [
   { valor: "video", label: "Vídeo" },
   { valor: "instagram", label: "Instagram" },
   { valor: "texto", label: "Texto" },
+  { valor: "faixa_beneficios", label: "Faixa de benefícios (rolando)" },
+  { valor: "simulador_boleto", label: "Quanto fica a parcela (boleto)" },
+  { valor: "como_funciona", label: "Como funciona" },
+  { valor: "comparacao", label: "Compare antes de decidir" },
+  { valor: "duvidas", label: "Dúvidas frequentes" },
 ];
 
 function formatarDataInput(iso: string | null): string {

@@ -199,3 +199,7 @@
     scroll-behavior: auto !important;
   }
 }
+
+@keyframes funil-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.funil-marquee { animation: funil-marquee 28s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .funil-marquee { animation: none; } }

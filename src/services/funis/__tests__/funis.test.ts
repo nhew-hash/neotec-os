@@ -69,7 +69,7 @@ describe("validação do servidor", () => {
     expect(leadFunilSchema.safeParse({ ...base, funil: "quero_meu_iphone", respostas: { ...r, pagamentos: [] } }).success).toBe(false);
   });
   it("exige consentimento e opção válida", () => {
-    const respostas = { entrada: "600_999", temUsado: false, mensal: "ate_200", modeloDesejado: "iphone_13" };
+    const respostas = { entrada: "600_999", temUsado: false, mensal: "300_400", modeloDesejado: "iphone_13" };
     expect(leadFunilSchema.safeParse({ ...base, funil: "iphone_boleto", respostas }).success).toBe(true);
     expect(leadFunilSchema.safeParse({ ...base, consentimento: false, funil: "iphone_boleto", respostas }).success).toBe(false);
     expect(leadFunilSchema.safeParse({ ...base, funil: "iphone_boleto", respostas: { ...respostas, entrada: "50_mil" } }).success).toBe(false);
