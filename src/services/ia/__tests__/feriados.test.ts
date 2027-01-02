@@ -63,3 +63,20 @@ describe("resumo pra equipe quando a Julya entra", () => {
     expect(t).not.toMatch(/\*1 1234\*/);
   });
 });
+
+import { interpretarResposta } from "../ia-atendimento.service";
+import { montarAvisoFalhaIA, PREFIXO_FALHA_IA } from "../atendimento-aviso-equipe";
+
+describe("cliente pediu pra parar e aviso de falha", () => {
+  it("lê cliente_pediu_parar só quando vem true", () => {
+    expect(interpretarResposta(JSON.stringify({ decisao: "enviar", mensagem: "Tudo bem, não te mando mais mensagem.", cliente_pediu_parar: true })).clientePediuParar).toBe(true);
+    expect(interpretarResposta(JSON.stringify({ decisao: "enviar", mensagem: "Oi" })).clientePediuParar).toBe(false);
+    expect(interpretarResposta("não é json").clientePediuParar).toBe(false);
+  });
+  it("aviso de falha diz quando é crédito da OpenAI", () => {
+    const t = montarAvisoFalhaIA(new Error("You have no credits remaining (insufficient_quota)"));
+    expect(t.startsWith(PREFIXO_FALHA_IA)).toBe(true);
+    expect(t).toContain("acabou o crédito da OpenAI");
+    expect(montarAvisoFalhaIA(new Error("timeout"))).toContain("O erro foi na chamada da IA");
+  });
+});

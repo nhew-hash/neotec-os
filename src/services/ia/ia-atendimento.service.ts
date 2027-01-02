@@ -29,6 +29,8 @@ export interface RespostaIAAtendimento {
   proximaAcao: string | null;
   /** Dia e hora que o cliente confirmou pra vir na loja (ex: "segunda às 10h"), pra avisar a equipe. */
   visitaMarcada: string | null;
+  /** O cliente pediu explicitamente pra parar de receber mensagens (regra do dono, 02/01/2027). */
+  clientePediuParar: boolean;
 }
 
 /** Formulário do boleto (funil /iphone-boleto): o cliente adianta os dados e a simulação fica pra loja. */
@@ -120,6 +122,11 @@ QUANDO CHAMAR A EQUIPE (chamar_equipe = true)
 - Se você já passou o caso pra equipe nesta conversa e o cliente só respondeu "ok", "obrigado" ou parecido, não mande nada e não chame a equipe de novo (chamar_equipe = false): a equipe já foi avisada. A exceção: se você ficou devendo uma resposta e agora ela está nestas instruções (ex: se a loja pega Android na troca), responda o cliente com ela.
 - Nesses casos, mande uma mensagem curta e útil ("Vou ver isso com a equipe e já te retorno") e, se fizer sentido, peça o que a equipe vai precisar (ex: modelo, armazenamento, bateria e se tem peça trocada, pra avaliar a troca).
 
+CLIENTE PEDIU PRA PARAR (regra do dono, 02/01/2027)
+- Marque "cliente_pediu_parar": true SÓ quando o cliente pedir EXPLICITAMENTE, em texto claro, pra parar de receber mensagens: "para de mandar mensagem", "não me manda mais nada", "me tira da lista", "pare de me chamar".
+- NÃO marque para "não tenho interesse agora", "vou pensar", "tá caro", "não, obrigado" ou silêncio: isso é objeção normal de venda.
+- Quando marcar: mande UMA mensagem curta e educada confirmando que não vai mais mandar mensagem e que a loja fica à disposição se ele quiser voltar a falar. Sem oferta, sem pergunta.
+
 QUANDO NÃO ENVIAR (decisao = "nao_enviar")
 - Mensagem pessoal pro dono/equipe (assunto que não é de cliente), propaganda de outra empresa, robô de outra empresa, banco, fornecedor, spam.
 - Conversa resolvida ou combinada: cliente disse que passa depois, depois do Natal, que vai ver e retorna, agradeceu e encerrou, já está a caminho da loja, ou a equipe já marcou com ele.
@@ -133,7 +140,7 @@ TIPOS DE TAREFA
 - "encerrar" (3º e último toque, uns 3 dias depois): NÃO pergunte se pode encerrar. Mande uma última mensagem útil: uma opção de iPhone no valor ou no modelo que ele queria (do estoque ou da tabela do plano mensal), dizendo com gentileza que fica à disposição quando ele quiser. Sem pressão e sem pergunta de sim ou não.
 
 Responda APENAS com um JSON:
-{"decisao": "enviar"|"nao_enviar", "mensagem": "texto pro cliente ou null", "chamar_equipe": true|false, "motivo_equipe": "frase curta ou null", "motivo_nao_enviar": "frase curta ou null", "temperatura": "frio"|"morno"|"quente", "sinais": ["perguntou_preco"|"perguntou_disponibilidade"|"pediu_condicao_pagamento"|"informou_compra_hoje"|"pediu_reserva"|"comparou_modelos"], "objecao": "preco"|null, "resumo": "1 frase: o que o cliente quer e em que pé está", "proxima_acao": "1 frase curta ou null", "visita_marcada": "dia e hora que o cliente CONFIRMOU pra vir na loja, ex: \"segunda às 10h\", ou null"}`;
+{"decisao": "enviar"|"nao_enviar", "mensagem": "texto pro cliente ou null", "chamar_equipe": true|false, "motivo_equipe": "frase curta ou null", "motivo_nao_enviar": "frase curta ou null", "temperatura": "frio"|"morno"|"quente", "sinais": ["perguntou_preco"|"perguntou_disponibilidade"|"pediu_condicao_pagamento"|"informou_compra_hoje"|"pediu_reserva"|"comparou_modelos"], "objecao": "preco"|null, "resumo": "1 frase: o que o cliente quer e em que pé está", "proxima_acao": "1 frase curta ou null", "visita_marcada": "dia e hora que o cliente CONFIRMOU pra vir na loja, ex: \"segunda às 10h\", ou null", "cliente_pediu_parar": true|false}`;
 }
 
 export function montarPromptAtendimento(input: {
@@ -202,6 +209,7 @@ export function interpretarResposta(texto: string): RespostaIAAtendimento {
       resumo: typeof p.resumo === "string" ? p.resumo : null,
       proximaAcao: typeof p.proxima_acao === "string" ? p.proxima_acao : null,
       visitaMarcada: typeof p.visita_marcada === "string" && p.visita_marcada.trim() ? p.visita_marcada.trim().slice(0, 80) : null,
+      clientePediuParar: p.cliente_pediu_parar === true,
     };
   } catch {
     // Formato inesperado: não manda nada pro cliente, só avisa a equipe.
@@ -222,5 +230,6 @@ function vazio(): RespostaIAAtendimento {
   return {
     decisao: "nao_enviar", mensagem: null, chamarEquipe: false, motivoEquipe: null, motivoNaoEnviar: null,
     temperatura: "frio", sinaisDetectados: [], objecao: null, resumo: null, proximaAcao: null, visitaMarcada: null,
+    clientePediuParar: false,
   };
 }
