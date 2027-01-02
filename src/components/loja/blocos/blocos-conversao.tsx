@@ -18,8 +18,9 @@ async function textoParcelaMinima(): Promise<string | null> {
   return p ? formatarReais(p) : null;
 }
 
-const beneficiosPadrao = (parcelaMin: string | null) => [
-  parcelaMin ? `iPhone no boleto a partir de ${parcelaMin}/mês` : "iPhone no boleto, pagando por mês",
+const beneficiosPadrao = (_parcelaMin: string | null) => [
+  // Regra do dono (02/01/2027): na faixa fala o caução mínimo, pra ninguém ler os R$ 300 da parcela como entrada.
+  `iPhone seminovo no boleto: caução a partir de ${formatarReais(CAUCAO_MINIMO_PLANO)}`,
   "12x sem juros no cartão",
   "Seu usado vale como entrada",
   "Garantia Neotec",
