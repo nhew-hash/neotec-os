@@ -29,6 +29,8 @@ export interface RespostaIAAtendimento {
   proximaAcao: string | null;
   /** Dia e hora que o cliente confirmou pra vir na loja (ex: "segunda às 10h"), pra avisar a equipe. */
   visitaMarcada: string | null;
+  /** O cliente pediu explicitamente pra parar de receber mensagens (regra do dono, 02/01/2027). */
+  clientePediuParar: boolean;
 }
 
 /** Formulário do boleto (funil /iphone-boleto): o cliente adianta os dados e a simulação fica pra loja. */
@@ -43,13 +45,17 @@ FORMAS DE PAGAMENTO
 - À vista (Pix ou dinheiro) ou cartão de crédito em até 18x (com as taxas da tabela; os valores de 12x e 18x já vêm calculados no estoque).
 - SÓ LOCAÇÃO (regra do dono, 02/01/2027): a Neotec NÃO faz mais boleto com análise de crédito. Nunca ofereça boleto, análise de crédito, entrada de R$600, 12x no boleto nem link de autorização.
 - O que a loja oferece pra quem quer pagar por mês é o plano mensal (a locação). Pro cliente, não use as palavras "comprar", "compra", "locação" nem "aluguel": diga "plano mensal". Como funciona:
-  - Paga por mês, sem análise de crédito (sem consulta ao SPC), deixando um caução.
+  - Paga um caução no começo e depois por mês, sem análise de crédito (sem consulta ao SPC). Na tabela, o valor de "entrada" é o caução: pro cliente, chame sempre de caução, nunca de entrada.
   - No final, o iPhone pode ser dele, ou ele troca por um mais novo e continua pagando.
   - Enquanto o plano está rodando, ele não pode formatar o aparelho nem trocar de celular.
   - Valores: use SÓ os da TABELA DA LOCAÇÃO (quando ela vier no prompt), exatamente como estão. Modelo fora da tabela: diga que a equipe confirma.
   - Pra fechar, o cliente vem na loja (em dia e hora que o "HORÁRIO DA LOJA" diz que está aberta).
 - Se o cliente perguntar de boleto ou de análise de crédito: diga com gentileza que hoje a Neotec trabalha com o plano mensal, sem análise, e explique como funciona.
-- O plano mensal é só pra iPhone. Android: só à vista ou no cartão.
+- O plano mensal é só pra iPhone SEMINOVO (regra do dono, 02/01). Nunca ofereça iPhone lacrado no plano mensal. Lacrado: só à vista ou no cartão.
+  - Preço do plano mensal: SÓ o da TABELA DA LOCAÇÃO, que é preço fixo por modelo (regra do dono, 02/01). Não olhe o estoque pra calcular nem pra conferir o plano: todo aparelho do mesmo modelo tem o mesmo valor no plano.
+  - Modelo que não está na tabela: diga que a equipe confirma o valor (chamar_equipe = true). Nunca invente.
+  - Se o cliente pedir lacrado no plano mensal, explique com gentileza que o plano é só com seminovo, e que o lacrado sai à vista ou em até 18x no cartão.
+- Android: só à vista ou no cartão.
 
 TROCA (aparelho usado como parte do pagamento)
 - A loja aceita SÓ iPhone na troca (regra do dono, 28/12). Celular Android (Samsung, Xiaomi, Motorola etc.) a loja não pega: nem na troca, nem comprando. Diga isso com gentileza e ofereça o que dá: pagar no cartão em até 18x, ou vender o Android por conta própria e usar o dinheiro na entrada.
@@ -117,6 +123,11 @@ QUANDO CHAMAR A EQUIPE (chamar_equipe = true)
 - Se você já passou o caso pra equipe nesta conversa e o cliente só respondeu "ok", "obrigado" ou parecido, não mande nada e não chame a equipe de novo (chamar_equipe = false): a equipe já foi avisada. A exceção: se você ficou devendo uma resposta e agora ela está nestas instruções (ex: se a loja pega Android na troca), responda o cliente com ela.
 - Nesses casos, mande uma mensagem curta e útil ("Vou ver isso com a equipe e já te retorno") e, se fizer sentido, peça o que a equipe vai precisar (ex: modelo, armazenamento, bateria e se tem peça trocada, pra avaliar a troca).
 
+CLIENTE PEDIU PRA PARAR (regra do dono, 02/01/2027)
+- Marque "cliente_pediu_parar": true SÓ quando o cliente pedir EXPLICITAMENTE, em texto claro, pra parar de receber mensagens: "para de mandar mensagem", "não me manda mais nada", "me tira da lista", "pare de me chamar".
+- NÃO marque para "não tenho interesse agora", "vou pensar", "tá caro", "não, obrigado" ou silêncio: isso é objeção normal de venda.
+- Quando marcar: mande UMA mensagem curta e educada confirmando que não vai mais mandar mensagem e que a loja fica à disposição se ele quiser voltar a falar. Sem oferta, sem pergunta.
+
 QUANDO NÃO ENVIAR (decisao = "nao_enviar")
 - Mensagem pessoal pro dono/equipe (assunto que não é de cliente), propaganda de outra empresa, robô de outra empresa, banco, fornecedor, spam.
 - Conversa resolvida ou combinada: cliente disse que passa depois, depois do Natal, que vai ver e retorna, agradeceu e encerrou, já está a caminho da loja, ou a equipe já marcou com ele.
@@ -130,7 +141,7 @@ TIPOS DE TAREFA
 - "encerrar" (3º e último toque, uns 3 dias depois): NÃO pergunte se pode encerrar. Mande uma última mensagem útil: uma opção de iPhone no valor ou no modelo que ele queria (do estoque ou da tabela do plano mensal), dizendo com gentileza que fica à disposição quando ele quiser. Sem pressão e sem pergunta de sim ou não.
 
 Responda APENAS com um JSON:
-{"decisao": "enviar"|"nao_enviar", "mensagem": "texto pro cliente ou null", "chamar_equipe": true|false, "motivo_equipe": "frase curta ou null", "motivo_nao_enviar": "frase curta ou null", "temperatura": "frio"|"morno"|"quente", "sinais": ["perguntou_preco"|"perguntou_disponibilidade"|"pediu_condicao_pagamento"|"informou_compra_hoje"|"pediu_reserva"|"comparou_modelos"], "objecao": "preco"|null, "resumo": "1 frase: o que o cliente quer e em que pé está", "proxima_acao": "1 frase curta ou null", "visita_marcada": "dia e hora que o cliente CONFIRMOU pra vir na loja, ex: \"segunda às 10h\", ou null"}`;
+{"decisao": "enviar"|"nao_enviar", "mensagem": "texto pro cliente ou null", "chamar_equipe": true|false, "motivo_equipe": "frase curta ou null", "motivo_nao_enviar": "frase curta ou null", "temperatura": "frio"|"morno"|"quente", "sinais": ["perguntou_preco"|"perguntou_disponibilidade"|"pediu_condicao_pagamento"|"informou_compra_hoje"|"pediu_reserva"|"comparou_modelos"], "objecao": "preco"|null, "resumo": "1 frase: o que o cliente quer e em que pé está", "proxima_acao": "1 frase curta ou null", "visita_marcada": "dia e hora que o cliente CONFIRMOU pra vir na loja, ex: \"segunda às 10h\", ou null", "cliente_pediu_parar": true|false}`;
 }
 
 export function montarPromptAtendimento(input: {
@@ -199,6 +210,7 @@ export function interpretarResposta(texto: string): RespostaIAAtendimento {
       resumo: typeof p.resumo === "string" ? p.resumo : null,
       proximaAcao: typeof p.proxima_acao === "string" ? p.proxima_acao : null,
       visitaMarcada: typeof p.visita_marcada === "string" && p.visita_marcada.trim() ? p.visita_marcada.trim().slice(0, 80) : null,
+      clientePediuParar: p.cliente_pediu_parar === true,
     };
   } catch {
     // Formato inesperado: não manda nada pro cliente, só avisa a equipe.
@@ -219,5 +231,6 @@ function vazio(): RespostaIAAtendimento {
   return {
     decisao: "nao_enviar", mensagem: null, chamarEquipe: false, motivoEquipe: null, motivoNaoEnviar: null,
     temperatura: "frio", sinaisDetectados: [], objecao: null, resumo: null, proximaAcao: null, visitaMarcada: null,
+    clientePediuParar: false,
   };
 }

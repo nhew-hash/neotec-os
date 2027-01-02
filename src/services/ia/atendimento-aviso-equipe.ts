@@ -97,6 +97,16 @@ export function montarPerguntaQuemContinua(input: { nomeCliente: string | null; 
   ].join("\n\n");
 }
 
+export const PREFIXO_FALHA_IA = "⚠️ A IA da Neotec parou de responder";
+
+/** Aviso pro Nhew quando a IA falha (ex: crédito da OpenAI acabou). */
+export function montarAvisoFalhaIA(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  const semCredito = /credit|quota|billing|insufficient/i.test(msg);
+  const causa = semCredito ? "Parece que acabou o crédito da OpenAI." : "O erro foi na chamada da IA.";
+  return `${PREFIXO_FALHA_IA}.\n\n${causa} Os clientes estão esperando resposta até ela voltar. Te aviso de novo em 3 horas se continuar.`;
+}
+
 /** Resumo de uma linha pra quem da equipe entrou na conversa. */
 export function montarResumoEquipe(input: { nomeCliente: string | null; telefoneCliente: string; resumo: string | null; conversaId: string }): string {
   const resumo = input.resumo?.trim().replace(/\s+/g, " ").slice(0, 220);

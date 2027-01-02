@@ -6,7 +6,7 @@ import { enviarMensagemIA } from "@/services/whatsapp/whatsapp.service";
 import { aplicarSinaisScore } from "@/services/crm-pipeline/crm-score.service";
 import { gerarRespostaAtendimento, type RespostaIAAtendimento } from "./ia-atendimento.service";
 import { CONFIG_REGUA_PADRAO, decidirAcaoRegua, ehMensagemAutomatica, precisaPerguntarQuemContinua, type ControleIA, type MensagemRegua } from "./atendimento-regua";
-import { destinatariosAviso, destinatariosResumo, montarAvisoVisita, montarResumoEquipe, montarTextoAviso, type NumerosAviso } from "./atendimento-aviso-equipe";
+import { destinatariosAviso, destinatariosResumo, montarAvisoFalhaIA, montarAvisoVisita, montarResumoEquipe, montarTextoAviso, PREFIXO_FALHA_IA, type NumerosAviso } from "./atendimento-aviso-equipe";
 import { lerMidiasDoCliente, type MensagemComMidia } from "./atendimento-midia.service";
 import { carregarEstoqueResumido, carregarTabelaLocacao, carregarTaxasCartao, formatarEstoqueParaPrompt, montarTranscricao } from "./atendimento-contexto.service";
 
@@ -132,6 +132,7 @@ export async function rodarAtendimentoIA(agora = new Date()): Promise<ResultadoR
   fila.sort((a, b) => prioridade[a.decisao.acao] - prioridade[b.decisao.acao]);
 
   let estoqueTexto: string | null = null;
+  let avisouFalha = false;
   for (const item of fila.slice(0, MAX_ACOES_POR_RODADA)) {
     if (estoqueTexto === null) {
       const [estoque, taxas, locacao] = await Promise.all([
@@ -148,6 +149,10 @@ export async function rodarAtendimentoIA(agora = new Date()): Promise<ResultadoR
       console.error("Falha no atendimento IA da conversa", item.conversa.id, err);
       resultado.acoes.push({ conversaId: item.conversa.id, tipo: item.decisao.acao, resultado: `erro: ${err instanceof Error ? err.message : String(err)}` });
       await supabase.from("whatsapp_conversas").update({ ia_processando_ate: null }).eq("id", item.conversa.id);
+      if (!modoTeste && !avisouFalha) {
+        avisouFalha = true;
+        await avisarFalhaDaIA(supabase, numerosAviso, err, agora).catch((e) => console.error("Falha ao avisar o Nhew que a IA caiu", e));
+      }
     }
   }
 
@@ -239,6 +244,11 @@ async function processarConversa(
     .update({ ia_processando_ate: null, ia_controle: { ...(conversa.ia_controle ?? {}), pulados: Array.from(pulados).slice(-50) } })
     .eq("id", conversa.id);
 
+  if (!modoTeste && resposta.clientePediuParar) {
+    // Regra do dono (02/01/2027): pediu pra parar, não recebe mais follow-up nem mensagem da IA.
+    await supabase.from("whatsapp_conversas").update({ nao_contatar: true, nao_contatar_em: agora.toISOString() }).eq("id", conversa.id);
+  }
+
   if (!modoTeste) {
     await atualizarCrm(supabase, conversa, resposta);
     const ctl: ControleIA = { ...(conversa.ia_controle ?? {}), pulados: Array.from(pulados).slice(-50) };
@@ -308,6 +318,26 @@ async function perguntarQuemContinua(supabase: Admin, conversa: ConversaLinha, m
   }
   const texto = montarResumoEquipe({ nomeCliente: conversa.cliente?.nome ?? null, telefoneCliente: conversa.telefone, resumo, conversaId: conversa.id });
   return mandarPraEquipe(supabase, mandar, texto);
+}
+
+/**
+ * A IA falhou ao responder (ex: acabou o crédito da OpenAI, como em 29/12):
+ * avisa o Nhew no WhatsApp na primeira falha, no máximo 1 vez a cada 3h.
+ */
+async function avisarFalhaDaIA(supabase: Admin, numerosAviso: NumerosAviso, err: unknown, agora: Date): Promise<void> {
+  const dono = soDigitos(numerosAviso.dono);
+  if (dono.length < 10) return;
+  const desde = new Date(agora.getTime() - 3 * 3600_000).toISOString();
+  const { data: recente } = await supabase
+    .from("whatsapp_mensagens")
+    .select("id")
+    .eq("enviado_por_ia", true)
+    .like("conteudo", `${PREFIXO_FALHA_IA}%`)
+    .gte("criado_em", desde)
+    .limit(1)
+    .maybeSingle();
+  if (recente) return;
+  await mandarPraEquipe(supabase, [dono], montarAvisoFalhaIA(err));
 }
 
 /** Envia o texto pra cada número da equipe, na conversa daquele número (cria se não existir). */
