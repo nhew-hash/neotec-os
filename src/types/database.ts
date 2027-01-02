@@ -920,7 +920,8 @@ export interface HeroSlide {
 
 export type TipoSecaoHome =
   | "banner" | "vitrine_produtos" | "categorias" | "trade_in"
-  | "assistencia" | "avaliacoes" | "video" | "instagram" | "texto";
+  | "assistencia" | "avaliacoes" | "video" | "instagram" | "texto"
+  | "faixa_beneficios" | "simulador_boleto" | "como_funciona" | "comparacao" | "duvidas";
 
 export interface HomeSecao {
   id: string;

@@ -32,17 +32,20 @@ export function BlocoHero({ slides }: { slides: HeroSlide[] }) {
   const temImagem = Boolean(slide.imagem_desktop_url || slide.imagem_mobile_url);
   const temTextoSobreposto = Boolean(slide.titulo || slide.subtitulo || (slide.texto_botao && slide.link_botao));
 
+  // Banner com o botão já desenhado na arte (sem texto sobreposto): a imagem inteira vira o link.
+  const slideClicavel = temImagem && !temTextoSobreposto && Boolean(slide.link_botao);
+
   return (
     <section
-      className={`relative flex items-center overflow-hidden bg-gradient-to-b from-[#F7F9FC] to-white px-4 text-center ${
-        temImagem ? "aspect-[4/5] py-16 sm:aspect-[16/5] sm:py-32" : "py-20"
+      className={`relative flex items-center overflow-hidden px-4 text-center ${
+        temImagem ? "aspect-[4/5] bg-[#0E2A47] py-16 sm:aspect-[2/1] sm:max-h-[640px] sm:w-full sm:py-32" : "bg-gradient-to-b from-[#F7F9FC] to-white py-20"
       }`}
     >
       {temImagem ? (
         <>
           {slide.imagem_desktop_url && (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={slide.imagem_desktop_url} alt="" className="absolute inset-0 hidden h-full w-full object-cover sm:block" />
+            <img src={slide.imagem_desktop_url} alt="" className="absolute inset-0 hidden h-full w-full object-contain sm:block" />
           )}
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={slide.imagem_mobile_url ?? slide.imagem_desktop_url ?? ""} alt="" className="absolute inset-0 h-full w-full object-cover sm:hidden" />
@@ -76,6 +79,7 @@ export function BlocoHero({ slides }: { slides: HeroSlide[] }) {
           </div>
         )}
       </div>
+      {slideClicavel && <Link href={slide.link_botao!} className="absolute inset-0 z-10" aria-label="Ver oferta" />}
     </section>
   );
 }

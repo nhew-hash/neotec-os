@@ -12,7 +12,8 @@ export async function fotosPorModeloBoleto(): Promise<Record<string, string>> {
   const fotos: Record<string, string> = {};
   for (const p of produtos) {
     const modelo = modeloBoletoPorNome(p.nome);
-    const foto = p.fotos?.[0];
+    // Prefere a foto marcada como principal; senão a 1ª do produto.
+    const foto = p.fotos?.find((f) => /principal/i.test(f)) ?? p.fotos?.[0];
     if (modelo && foto && !fotos[modelo.valor]) fotos[modelo.valor] = foto;
   }
   return fotos;

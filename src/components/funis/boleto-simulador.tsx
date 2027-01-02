@@ -228,7 +228,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
               </div>
               {fotos[vitrine.valor] && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={fotos[vitrine.valor]} alt={vitrine.rotulo} className="h-36 w-28 shrink-0 self-center object-contain drop-shadow-2xl sm:h-44 sm:w-32" />
+                <img src={fotos[vitrine.valor]} alt={vitrine.rotulo} className="h-32 w-28 shrink-0 self-center rounded-2xl bg-white object-contain p-2 sm:h-40 sm:w-32" />
               )}
             </div>
             <div className="relative mt-5 grid grid-cols-3 gap-2">
