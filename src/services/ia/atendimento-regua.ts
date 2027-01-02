@@ -57,6 +57,8 @@ export interface ControleIA {
   pergunta_motivo?: string | null;
   /** Já avisou a equipe que o cliente marcou visita (texto do agendamento avisado). */
   visita_avisada?: string | null;
+  /** Quando mandou o resumo de uma linha pra equipe que entrou na conversa (no máximo 1 a cada 12h). */
+  resumo_equipe_em?: string | null;
 }
 
 export interface ConfigRegua {

@@ -6,7 +6,7 @@ import { enviarMensagemIA } from "@/services/whatsapp/whatsapp.service";
 import { aplicarSinaisScore } from "@/services/crm-pipeline/crm-score.service";
 import { gerarRespostaAtendimento, type RespostaIAAtendimento } from "./ia-atendimento.service";
 import { CONFIG_REGUA_PADRAO, decidirAcaoRegua, ehMensagemAutomatica, precisaPerguntarQuemContinua, type ControleIA, type MensagemRegua } from "./atendimento-regua";
-import { destinatariosAviso, montarAvisoVisita, montarPerguntaQuemContinua, montarTextoAviso, type NumerosAviso } from "./atendimento-aviso-equipe";
+import { destinatariosAviso, destinatariosResumo, montarAvisoVisita, montarResumoEquipe, montarTextoAviso, type NumerosAviso } from "./atendimento-aviso-equipe";
 import { lerMidiasDoCliente, type MensagemComMidia } from "./atendimento-midia.service";
 import { carregarEstoqueResumido, carregarTabelaLocacao, carregarTaxasCartao, formatarEstoqueParaPrompt, montarTranscricao } from "./atendimento-contexto.service";
 
@@ -68,9 +68,10 @@ export async function rodarAtendimentoIA(agora = new Date()): Promise<ResultadoR
   const numerosAviso: NumerosAviso = {
     dono: config.numero_vendedor_perguntas,
     equipeHorario: (config as { numero_aviso_equipe_horario?: string | null }).numero_aviso_equipe_horario,
+    resumoEquipe: (config as { numero_resumo_equipe?: string | null }).numero_resumo_equipe,
   };
   // Números da equipe nunca são tratados como cliente (senão a IA responderia a Julya).
-  const numerosInternos = new Set([soDigitos(numerosAviso.dono), soDigitos(numerosAviso.equipeHorario)].filter((n) => n.length >= 8));
+  const numerosInternos = new Set([soDigitos(numerosAviso.dono), soDigitos(numerosAviso.equipeHorario), soDigitos(numerosAviso.resumoEquipe)].filter((n) => n.length >= 8));
 
   const limite = new Date(agora.getTime() - (CONFIG_REGUA_PADRAO.janelaDias + 1) * 24 * 3600_000).toISOString();
   const { data: conversas } = await supabase
@@ -114,8 +115,8 @@ export async function rodarAtendimentoIA(agora = new Date()): Promise<ResultadoR
       const marco = precisaPerguntarQuemContinua(conversa, lista, agora);
       if (marco) {
         try {
-          await perguntarQuemContinua(supabase, conversa, marco, agora, numerosAviso);
-          resultado.acoes.push({ conversaId: conversa.id, tipo: "perguntar_equipe", resultado: "enviada" });
+          const enviou = await perguntarQuemContinua(supabase, conversa, marco, agora, numerosAviso, lista);
+          resultado.acoes.push({ conversaId: conversa.id, tipo: "perguntar_equipe", resultado: enviou ? "resumo enviado" : "sem resumo (fora do horário ou já mandado)" });
         } catch (err) {
           console.error("Falha ao perguntar pra equipe quem continua", conversa.id, err);
         }
@@ -283,14 +284,30 @@ async function avisarEquipePorWhatsapp(
   return mandarPraEquipe(supabase, destinatariosAviso(agora, numerosAviso), texto);
 }
 
-/** A equipe respondeu uma conversa que a IA atendia: pergunta (uma vez) quem continua. */
-async function perguntarQuemContinua(supabase: Admin, conversa: ConversaLinha, marco: string, agora: Date, numerosAviso: NumerosAviso): Promise<void> {
-  const texto = montarPerguntaQuemContinua({ nomeCliente: conversa.cliente?.nome ?? null, telefoneCliente: conversa.telefone, conversaId: conversa.id });
-  // Marca antes de mandar: se o envio falhar, não fica perguntando todo minuto.
-  const ctl: ControleIA = { ...(conversa.ia_controle ?? {}), pergunta_equipe_apos: marco, pergunta_pendente_em: agora.toISOString(), pergunta_motivo: "alguém da loja respondeu; perguntei se a IA continua" };
+/**
+ * A equipe entrou numa conversa que a IA atendia (regra do dono, 02/01/2027):
+ * manda um resumo de uma linha pra Julya e pro Nhew, só no horário da loja,
+ * no máximo 1 vez a cada 12h por conversa. A IA fica quieta 30 min (régua).
+ */
+async function perguntarQuemContinua(supabase: Admin, conversa: ConversaLinha, marco: string, agora: Date, numerosAviso: NumerosAviso, lista: MensagemRegua[]): Promise<boolean> {
+  const anterior = conversa.ia_controle?.resumo_equipe_em ? new Date(conversa.ia_controle.resumo_equipe_em).getTime() : 0;
+  const mandar = agora.getTime() - anterior >= 12 * 3600_000 ? destinatariosResumo(agora, numerosAviso) : [];
+  // Marca antes de mandar: se o envio falhar, não fica mandando todo minuto.
+  const ctl: ControleIA = { ...(conversa.ia_controle ?? {}), pergunta_equipe_apos: marco, ...(mandar.length ? { resumo_equipe_em: agora.toISOString() } : {}) };
   await supabase.from("whatsapp_conversas").update({ ia_controle: ctl }).eq("id", conversa.id);
   conversa.ia_controle = ctl;
-  await mandarPraEquipe(supabase, destinatariosAviso(agora, numerosAviso), texto);
+  if (!mandar.length) return false;
+  let resumo: string | null = null;
+  if (conversa.card_id) {
+    const { data: card } = await supabase.from("crm_cards").select("resumo_ia").eq("id", conversa.card_id).maybeSingle();
+    resumo = (card as { resumo_ia?: string | null } | null)?.resumo_ia ?? null;
+  }
+  if (!resumo) {
+    const ultima = [...lista].reverse().find((m) => m.direcao === "entrada" && (m.conteudo ?? "").trim());
+    resumo = ultima ? `perguntou "${(ultima.conteudo ?? "").trim().slice(0, 120)}"` : null;
+  }
+  const texto = montarResumoEquipe({ nomeCliente: conversa.cliente?.nome ?? null, telefoneCliente: conversa.telefone, resumo, conversaId: conversa.id });
+  return mandarPraEquipe(supabase, mandar, texto);
 }
 
 /** Envia o texto pra cada número da equipe, na conversa daquele número (cria se não existir). */

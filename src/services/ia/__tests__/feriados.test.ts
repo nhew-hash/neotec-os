@@ -45,3 +45,21 @@ describe("feriados e horário da loja", () => {
     expect(t).toContain("Depois de amanhã (domingo, 03/01): fechada (domingo).");
   });
 });
+
+import { destinatariosResumo, montarResumoEquipe } from "../atendimento-aviso-equipe";
+
+describe("resumo pra equipe quando a Julya entra", () => {
+  const numeros = { dono: "34933001898", equipeHorario: null, resumoEquipe: "34988915600" };
+  it("vai pra Julya e pro Nhew só no horário da loja", () => {
+    expect(destinatariosResumo(br("2027-01-04T10:00:00"), numeros)).toEqual(["34988915600", "34933001898"]);
+    expect(destinatariosResumo(br("2027-01-04T20:00:00"), numeros)).toEqual([]);
+    expect(destinatariosResumo(br("2027-01-01T10:00:00"), numeros)).toEqual([]);
+    expect(destinatariosResumo(br("2027-01-03T10:00:00"), numeros)).toEqual([]);
+  });
+  it("uma linha com nome, final e o que o cliente quer", () => {
+    const t = montarResumoEquipe({ nomeCliente: "Bia", telefoneCliente: "5534999991234", resumo: "quer iPhone 13 no plano mensal, falta marcar visita", conversaId: "abc" });
+    expect(t.split("\n\n")[0]).toBe("📋 Bia (final 1234): quer iPhone 13 no plano mensal, falta marcar visita");
+    expect(t).toContain("A Aline fica quieta 30 min");
+    expect(t).not.toMatch(/\*1 1234\*/);
+  });
+});

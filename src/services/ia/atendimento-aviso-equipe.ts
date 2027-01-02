@@ -5,16 +5,11 @@
  * no agendador.
  */
 
-const FUSO_BRASILIA_MS = -3 * 60 * 60 * 1000;
+import { lojaAbertaAgora } from "./feriados";
 
-/** Horário em que a Julya trabalha: seg a sex 9h–19h, sábado 9h–14h, domingo fechado. */
+/** Horário em que a Julya trabalha: seg a sex 9h–19h, sábado 9h–14h, domingo e feriado fechado. */
 export function lojaAberta(agora: Date): boolean {
-  const local = new Date(agora.getTime() + FUSO_BRASILIA_MS);
-  const dia = local.getUTCDay();
-  const h = local.getUTCHours();
-  if (dia === 0) return false;
-  const fim = dia === 6 ? 14 : 19;
-  return h >= 9 && h < fim;
+  return lojaAbertaAgora(agora);
 }
 
 function soDigitos(t: string | null | undefined): string {
@@ -24,6 +19,8 @@ function soDigitos(t: string | null | undefined): string {
 export interface NumerosAviso {
   /** Nhew: recebe sempre (configuracoes_ia.numero_vendedor_perguntas). */
   dono: string | null | undefined;
+  /** Julya: recebe só o resumo quando entra numa conversa (configuracoes_ia.numero_resumo_equipe). */
+  resumoEquipe?: string | null | undefined;
   /** Julya: recebe só no horário da loja (configuracoes_ia.numero_aviso_equipe_horario). */
   equipeHorario: string | null | undefined;
 }
@@ -34,6 +31,20 @@ export function destinatariosAviso(agora: Date, numeros: NumerosAviso): string[]
   const equipe = soDigitos(numeros.equipeHorario);
   if (equipe.length >= 10 && lojaAberta(agora)) lista.push(equipe);
   if (dono.length >= 10 && !lista.includes(dono)) lista.push(dono);
+  return lista;
+}
+
+/**
+ * Resumo de uma linha quando a equipe entra numa conversa (regra do dono,
+ * 02/01/2027): vai pra Julya e pro Nhew, só no horário da loja. Fora do
+ * horário não vai nada.
+ */
+export function destinatariosResumo(agora: Date, numeros: NumerosAviso): string[] {
+  if (!lojaAbertaAgora(agora)) return [];
+  const lista: string[] = [];
+  for (const n of [soDigitos(numeros.resumoEquipe), soDigitos(numeros.dono)]) {
+    if (n.length >= 10 && !lista.includes(n)) lista.push(n);
+  }
   return lista;
 }
 
@@ -84,6 +95,13 @@ export function montarPerguntaQuemContinua(input: { nomeCliente: string | null; 
     linhasResposta(input.telefoneCliente, "pra você continuar"),
     linkConversa(input.conversaId),
   ].join("\n\n");
+}
+
+/** Resumo de uma linha pra quem da equipe entrou na conversa. */
+export function montarResumoEquipe(input: { nomeCliente: string | null; telefoneCliente: string; resumo: string | null; conversaId: string }): string {
+  const resumo = input.resumo?.trim().replace(/\s+/g, " ").slice(0, 220);
+  const linha = resumo ? `📋 ${quemE(input.nomeCliente, input.telefoneCliente)}: ${resumo}` : `📋 Você entrou na conversa de ${quemE(input.nomeCliente, input.telefoneCliente)}.`;
+  return [linha, "A Aline fica quieta 30 min enquanto você atende.", linkConversa(input.conversaId)].join("\n\n");
 }
 
 /** O cliente confirmou dia e hora pra vir na loja. */
