@@ -1,3 +1,4 @@
+import { diaDeFollowup } from "./feriados";
 /**
  * Régua do atendimento automático do WhatsApp (regras do dono, 21/12):
  *
@@ -56,6 +57,8 @@ export interface ControleIA {
   pergunta_motivo?: string | null;
   /** Já avisou a equipe que o cliente marcou visita (texto do agendamento avisado). */
   visita_avisada?: string | null;
+  /** Quando mandou o resumo de uma linha pra equipe que entrou na conversa (no máximo 1 a cada 12h). */
+  resumo_equipe_em?: string | null;
 }
 
 export interface ConfigRegua {
@@ -70,19 +73,27 @@ export interface ConfigRegua {
   responder24h: boolean;
   followupHoras: number;
   encerrarHoras: number;
+  /** 2º toque: no dia seguinte, pelo menos estas horas depois do 1º. */
+  segundoToqueHoras: number;
+  /** Último toque: pelo menos estas horas depois da última mensagem do cliente. */
+  ultimoToqueHoras: number;
   janelaDias: number;
 }
 
 export const CONFIG_REGUA_PADRAO: ConfigRegua = {
   esperaMinutos: 1,
-  esperaComEquipeMinutos: 2,
+  // Regra do dono, 02/01/2027: a Julya respondeu, a IA fica quieta 30 min.
+  esperaComEquipeMinutos: 30,
   horaInicio: 9,
   horaFim: 20,
   horaFimSabado: 14,
   responder24h: true,
   followupHoras: 2,
   encerrarHoras: 24,
-  janelaDias: 3,
+  segundoToqueHoras: 12,
+  ultimoToqueHoras: 60,
+  // 3 dias de toques + folga pro fim de semana e feriado, quando não sai toque.
+  janelaDias: 7,
 };
 
 export type DecisaoRegua =
@@ -115,6 +126,11 @@ function aberturaDoDia(agora: Date, horaInicio: number): Date {
   const local = new Date(agora.getTime() + FUSO_BRASILIA_MS);
   const abertura = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate(), horaInicio, 0, 0);
   return new Date(abertura - FUSO_BRASILIA_MS);
+}
+
+/** Dia (AAAA-MM-DD) no horário de Brasília. */
+function diaLocal(ms: number): string {
+  return new Date(ms + FUSO_BRASILIA_MS).toISOString().slice(0, 10);
 }
 
 export function dentroDoHorario(agora: Date, cfg: ConfigRegua = CONFIG_REGUA_PADRAO): boolean {
@@ -152,7 +168,7 @@ export function decidirAcaoRegua(
   const tUltimaEntrada = new Date(ultimaEntrada.criado_em).getTime();
   const agoraMs = agora.getTime();
   if (agoraMs - tUltimaEntrada > cfg.janelaDias * 24 * 3600_000) {
-    return { acao: "nada", motivo: "passou de 3 dias desde a última mensagem do cliente" };
+    return { acao: "nada", motivo: `passou de ${cfg.janelaDias} dias desde a última mensagem do cliente` };
   }
 
   const pulados = new Set(conversa.ia_controle?.pulados ?? []);
@@ -187,6 +203,7 @@ export function decidirAcaoRegua(
   // 2) Cliente em silêncio depois da nossa última mensagem. Chamar cliente
   // parado só de dia.
   if (!noHorario) return { acao: "nada", motivo: "follow-up só no horário do dia" };
+  if (!diaDeFollowup(agora)) return { acao: "nada", motivo: "sem follow-up no fim de semana e feriado" };
   const encerrou = depois.some((m) => m.ia_tipo === "encerrar");
   if (encerrou) return { acao: "nada", motivo: "já perguntou se quer encerrar" };
 
@@ -215,9 +232,22 @@ export function decidirAcaoRegua(
     return { acao: "followup", chave, ultimaEntradaId: ultimaEntrada.id, pendentes: [] };
   }
 
+  // Três toques (regra do dono, 02/01/2027): 1º ~2h depois; 2º na manhã do
+  // dia seguinte, com preço ou opção; 3º uns 3 dias depois, com uma última
+  // mensagem útil (no lugar do "quer encerrar?"), e para.
+  if (followups.length === 1) {
+    const chave2 = `${ultimaEntrada.id}:followup2`;
+    if (pulados.has(chave2)) return { acao: "nada", motivo: "2º toque pulado pela IA" };
+    const mesmoDia = diaLocal(agoraMs) === diaLocal(tUltimaSaida);
+    if (mesmoDia || agoraMs - tUltimaSaida < cfg.segundoToqueHoras * 3600_000) return { acao: "nada", motivo: "2º toque só no dia seguinte" };
+    return { acao: "followup", chave: chave2, ultimaEntradaId: ultimaEntrada.id, pendentes: [] };
+  }
+
   const chave = `${ultimaEntrada.id}:encerrar`;
-  if (pulados.has(chave)) return { acao: "nada", motivo: "pergunta de encerrar pulada pela IA" };
-  if (agoraMs - tUltimaSaida < cfg.encerrarHoras * 3600_000) return { acao: "nada", motivo: "aguardando 1 dia pra perguntar se encerra" };
+  if (pulados.has(chave)) return { acao: "nada", motivo: "último toque pulado pela IA" };
+  if (agoraMs - tUltimaSaida < cfg.encerrarHoras * 3600_000 || agoraMs - tUltimaEntrada < cfg.ultimoToqueHoras * 3600_000) {
+    return { acao: "nada", motivo: "aguardando uns 3 dias pro último toque" };
+  }
   return { acao: "encerrar", chave, ultimaEntradaId: ultimaEntrada.id, pendentes: [] };
 }
 
