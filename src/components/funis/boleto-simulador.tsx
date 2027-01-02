@@ -201,7 +201,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
       </div>
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0E2A47]/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
-          <Link href="/" aria-label="Neotec: ir para a página inicial">
+          <Link href="/loja" aria-label="Neotec: ir para a página inicial">
             <Image src="/logo-neotec.png" alt="Neotec" width={120} height={30} className="h-7 w-auto brightness-0 invert" priority />
           </Link>
           <button type="button" onClick={() => comecarCom(modelo || destaque)} className="rounded-full bg-[#8EDB2C] px-4 py-2 text-xs font-bold text-[#0E2A47] shadow-sm transition hover:brightness-105">
