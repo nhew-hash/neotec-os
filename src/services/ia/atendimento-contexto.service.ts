@@ -138,7 +138,7 @@ export function formatarTabelaLocacao(linhas: { modelo: string; entrada: number 
   if (linhas.length === 0) return "";
   const real = (v: number | string) => Number(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   const corpo = linhas.map((l) => `- ${l.modelo}: entrada de ${real(l.entrada)} + ${l.parcelas}x de ${real(l.valor_parcela)} por mês`).join("\n");
-  return `TABELA DA LOCAÇÃO (sem consulta ao SPC; valores da loja):\n${corpo}`;
+  return `TABELA DA LOCAÇÃO (plano mensal; SÓ iPhone SEMINOVO, nunca lacrado; sem consulta ao SPC; valores da loja):\n${corpo}`;
 }
 
 export async function carregarEstoqueResumido(): Promise<LinhaEstoque[]> {

@@ -192,6 +192,9 @@ describe("resposta da IA", () => {
     expect(sistema).not.toMatch(/ANÁLISE À DISTÂNCIA/);
     expect(sistema).toMatch(/QUANDO A EQUIPE ESTÁ NA CONVERSA/);
     expect(sistema).toMatch(/FUNIL DO ATENDIMENTO/);
+    // regra do dono (02/01/2027): plano mensal só com seminovo
+    expect(sistema).toMatch(/plano mensal é só pra iPhone SEMINOVO/);
+    expect(sistema).toMatch(/Nunca ofereça iPhone lacrado no plano mensal/);
     // a espera é decidida pela régua; o texto pra IA não pode falar em "6 minutos" (ela deixou de responder por isso em 27/12)
     expect(sistema).not.toMatch(/6 minutos/);
     // regra do dono (28/12): Android não entra na troca
@@ -205,6 +208,7 @@ describe("resposta da IA", () => {
     expect(formatarTabelaLocacao([])).toBe("");
     const t = formatarTabelaLocacao([{ modelo: "iPhone 13", entrada: "900.00", parcelas: 12, valor_parcela: "350.00" }]);
     expect(t).toMatch(/TABELA DA LOCAÇÃO/);
+    expect(t).toMatch(/SÓ iPhone SEMINOVO, nunca lacrado/);
     expect(t).toMatch(/iPhone 13: entrada de R\$\s?900,00 \+ 12x de R\$\s?350,00/);
   });
 });
