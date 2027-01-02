@@ -1,3 +1,4 @@
+import { textoHorarioParaIA } from "@/services/ia/feriados";
 import { NOME_ASSINATURA_IA } from "@/services/whatsapp/assinatura";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { paraFormatoInternacionalBR } from "@/utils/telefone";
@@ -189,6 +190,7 @@ async function processarConversa(
     transcricao: montarTranscricao(historico, (m) => ehMensagemAutomatica(m)),
     estoque: estoqueTexto,
     agoraBrasilia: agoraBrasiliaTexto(agora),
+    horarioLoja: textoHorarioParaIA(agora),
     informacoesLoja,
     nomeCliente: conversa.cliente?.nome ?? null,
   });

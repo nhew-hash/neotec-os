@@ -64,12 +64,13 @@ describe("régua do atendimento", () => {
     expect(precisaPerguntarQuemContinua(aberta, [msg("entrada", brt(23, 10, 0)), ia, saudacao(brt(23, 10, 2))], new Date(brt(23, 10, 3)))).toBeNull();
   });
 
-  it("follow-up e encerrar só de dia (sábado até as 14h)", () => {
+  it("follow-up e encerrar só de dia, de segunda a sexta (sem fim de semana e feriado)", () => {
     const conversa = [msg("entrada", brt(22, 18, 0), "quanto o 13?"), msg("saida", brt(22, 18, 3), "a partir de R$1.649")];
     expect(decidirAcaoRegua(aberta, conversa, new Date(brt(22, 21, 0))).acao).toBe("nada");
     expect(decidirAcaoRegua(aberta, conversa, new Date(brt(23, 9, 1))).acao).toBe("followup");
     const sabado = [msg("entrada", brt(26, 11, 0), "tem o 15?"), msg("saida", brt(26, 11, 7), "tem sim")];
-    expect(decidirAcaoRegua(aberta, sabado, new Date(brt(26, 13, 30))).acao).toBe("followup");
+    expect(decidirAcaoRegua(aberta, sabado, new Date(brt(26, 13, 30))).acao).toBe("nada");
+    expect(decidirAcaoRegua(aberta, sabado, new Date(brt(26, 13, 30)))).toMatchObject({ motivo: "sem follow-up no fim de semana e feriado" });
     expect(decidirAcaoRegua(aberta, sabado, new Date(brt(26, 15, 0))).acao).toBe("nada");
   });
 

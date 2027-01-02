@@ -1,3 +1,4 @@
+import { diaDeFollowup } from "./feriados";
 /**
  * Régua do atendimento automático do WhatsApp (regras do dono, 21/12):
  *
@@ -187,6 +188,7 @@ export function decidirAcaoRegua(
   // 2) Cliente em silêncio depois da nossa última mensagem. Chamar cliente
   // parado só de dia.
   if (!noHorario) return { acao: "nada", motivo: "follow-up só no horário do dia" };
+  if (!diaDeFollowup(agora)) return { acao: "nada", motivo: "sem follow-up no fim de semana e feriado" };
   const encerrou = depois.some((m) => m.ia_tipo === "encerrar");
   if (encerrou) return { acao: "nada", motivo: "já perguntou se quer encerrar" };
 
