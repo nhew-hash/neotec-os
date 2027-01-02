@@ -5,7 +5,7 @@
  * action que grava o lead (servidor), pra as duas aplicarem a MESMA regra.
  */
 
-import { MODELOS_BOLETO_TABELA, modeloBoleto, formatarReais } from "@/config/boleto";
+import { CAUCAO_MINIMO_PLANO, condicaoPlano, formatarReais, modeloPlano, modelosQueCabem, type ModeloPlano } from "@/config/boleto";
 
 export type FunilId = "iphone_boleto" | "quero_meu_iphone" | "troque_seu_iphone";
 
@@ -15,6 +15,7 @@ const op = (valor: string, rotulo: string): Opcao => ({ valor, rotulo });
 
 // ---------------------------------------------------------------- opções
 
+/** Faixas antigas de entrada (leads de antes de 02/01/2027). Hoje o caução é digitado em reais. */
 export const ENTRADA_BOLETO: Opcao[] = [
   op("ate_599", "Menos de R$ 600"),
   op("600_999", "R$ 600 a R$ 999"),
@@ -31,10 +32,33 @@ export const MENSAL_BOLETO: Opcao[] = [
   op("acima_700", "Acima de R$ 700"),
 ];
 
-export const MODELOS_BOLETO: Opcao[] = [
-  ...MODELOS_BOLETO_TABELA.map((x) => op(x.valor, x.rotulo)),
-  op("outro", "Outro modelo"),
-];
+/**
+ * Modelo do plano mensal: a chave da tabela do Crediário ("iphone_13_pro_max")
+ * ou "outro". Os modelos vêm do banco, então aqui só se valida o formato.
+ */
+export const MODELO_BOLETO_VALIDO = /^(outro|iphone_[a-z0-9_]{1,30})$/;
+
+/** "iphone_13_pro_max" → "iPhone 13 Pro Max"; "outro" → "Outro modelo". */
+export function rotuloModeloBoleto(valor: string | null | undefined): string {
+  if (!valor) return "—";
+  if (valor === "outro") return "Outro modelo";
+  if (!MODELO_BOLETO_VALIDO.test(valor)) return "—";
+  return valor.split("_").map((p) => (p === "iphone" ? "iPhone" : /^\d/.test(p) ? p : p[0].toUpperCase() + p.slice(1))).join(" ");
+}
+
+/** Caução em reais: o valor digitado ("1600") ou o piso da faixa antiga ("600_999" → 600). */
+export function valorCaucao(entrada: string | null | undefined): number {
+  const e = (entrada ?? "").trim();
+  if (/^\d{1,6}$/.test(e)) return Number(e);
+  if (e === "ate_599") return 0;
+  const piso = e.match(/^(\d+)_/);
+  return piso ? Number(piso[1]) : 0;
+}
+
+export function rotuloCaucao(entrada: string | null | undefined): string {
+  const e = (entrada ?? "").trim();
+  return /^\d{1,6}$/.test(e) ? formatarReais(Number(e)) : rotuloDe(ENTRADA_BOLETO, e);
+}
 
 export const OBJETIVO_QUERO: Opcao[] = [
   op("primeiro", "Quero adquirir meu primeiro iPhone"),
@@ -120,21 +144,53 @@ export type RespostasFunil =
 // ---------------------------------------------------------------- regras
 
 export const MENSAGEM_SEM_REQUISITO_BOLETO =
-  "Para continuar, precisamos que você tenha uma entrada mínima de R$ 600 ou um iPhone usado para avaliação. Quando estiver preparado, será um prazer receber você na Neotec!";
+  `Para continuar, o caução é a partir de ${formatarReais(CAUCAO_MINIMO_PLANO)}, ou você pode usar um iPhone usado no caução, avaliado na loja. Quando estiver preparado, será um prazer receber você na Neotec!`;
 
 /**
- * iPhone no boleto: precisa de entrada mínima de R$ 600 OU de um iPhone
- * usado (com o modelo informado). Atender ao requisito NÃO é aprovação —
- * a consulta e a avaliação do usado são presenciais.
+ * Caução do modelo escolhido (tabela do Crediário) quando ele está na tabela;
+ * senão o mínimo de R$ 600. Regra do dono (02/01/2027).
  */
-export function boletoAtendeRequisito(r: Pick<RespostasBoleto, "entrada" | "temUsado" | "modeloUsado">): boolean {
+export function caucaoNecessario(modeloDesejado: string | null | undefined, tabela: ModeloPlano[] = []): number {
+  return modeloPlano(tabela, modeloDesejado)?.caucao ?? CAUCAO_MINIMO_PLANO;
+}
+
+/**
+ * iPhone no boleto: precisa do caução do modelo (ou do mínimo, se o modelo
+ * não está na tabela) OU de um iPhone usado com o modelo informado, que é
+ * avaliado na loja. Atender ao requisito NÃO é aprovação.
+ */
+export function boletoAtendeRequisito(
+  r: Pick<RespostasBoleto, "entrada" | "temUsado" | "modeloUsado"> & { modeloDesejado?: string },
+  tabela: ModeloPlano[] = [],
+): boolean {
   if (r.temUsado) return Boolean(r.modeloUsado?.trim());
-  return Boolean(r.entrada) && r.entrada !== "ate_599";
+  if (!r.entrada) return false;
+  return valorCaucao(r.entrada) >= caucaoNecessario(r.modeloDesejado, tabela);
+}
+
+/**
+ * O caução não alcança o modelo escolhido: o texto pra pessoa e os modelos
+ * que cabem no valor dela. null quando alcança, tem usado ou o modelo não
+ * está na tabela.
+ */
+export function caucaoNaoAlcanca(
+  r: Pick<RespostasBoleto, "entrada" | "temUsado" | "modeloDesejado">,
+  tabela: ModeloPlano[],
+): { mensagem: string; cabem: ModeloPlano[] } | null {
+  if (r.temUsado) return null;
+  const m = modeloPlano(tabela, r.modeloDesejado);
+  const valor = valorCaucao(r.entrada);
+  if (!m || valor >= m.caucao) return null;
+  const cabem = modelosQueCabem(tabela, valor);
+  const mais = [...tabela].sort((a, b) => a.caucao - b.caucao)[0];
+  const mensagem = `Infelizmente, com ${formatarReais(valor)} de caução não dá pra pegar o ${m.rotulo}: o caução dele é ${formatarReais(m.caucao)}.`
+    + (cabem.length ? " Com esse valor você consegue um destes:" : mais ? ` O menor caução hoje é o do ${mais.rotulo}: ${formatarReais(mais.caucao)}.` : "");
+  return { mensagem, cabem };
 }
 
 /** Lead "qualificado" (pra priorizar o atendimento) — nunca significa aprovado. */
 export function leadQualificado(l: RespostasFunil): boolean {
-  if (l.funil === "iphone_boleto") return boletoAtendeRequisito(l.respostas);
+  if (l.funil === "iphone_boleto") return boletoAtendeRequisito({ ...l.respostas, modeloDesejado: undefined });
   if (l.funil === "troque_seu_iphone") return Boolean(l.respostas.modeloAtual.trim());
   const r = l.respostas;
   const temEntrada = !["sem_entrada", "ate_600", ""].includes(r.entrada);
@@ -172,19 +228,20 @@ export function formatarTelefoneBR(entrada: string): string {
 
 // ---------------------------------------------------------------- WhatsApp
 
-export function mensagemWhatsapp(l: RespostasFunil, nome: string): string {
+export function mensagemWhatsapp(l: RespostasFunil, nome: string, tabela: ModeloPlano[] = []): string {
   if (l.funil === "iphone_boleto") {
     const r = l.respostas;
+    const m = modeloPlano(tabela, r.modeloDesejado);
     return [
       "Olá! Vim pelo anúncio de iPhone no boleto da Neotec.",
       "",
       `Nome: ${nome}`,
-      `Entrada: ${rotuloDe(ENTRADA_BOLETO, r.entrada)}`,
+      `Caução: ${rotuloCaucao(r.entrada)}`,
       `Possui iPhone usado: ${r.temUsado ? "Sim" : "Não"}`,
       `Modelo do usado: ${r.temUsado ? r.modeloUsado?.trim() || "—" : "—"}`,
       `Valor mensal disponível: ${rotuloDe(MENSAL_BOLETO, r.mensal)}`,
-      `Modelo desejado: ${rotuloDe(MODELOS_BOLETO, r.modeloDesejado)}`,
-      ...(modeloBoleto(r.modeloDesejado) ? [`Parcela anunciada: a partir de ${formatarReais(modeloBoleto(r.modeloDesejado)!.aPartirDe)}/mês`] : []),
+      `Modelo desejado: ${m?.rotulo ?? rotuloModeloBoleto(r.modeloDesejado)}`,
+      ...(m ? [`Condição da tabela: ${condicaoPlano(m)}/mês`] : []),
       ...(r.cidade?.trim() ? [`Cidade: ${r.cidade.trim()}`] : []),
       "",
       "Quero fazer minha análise.",
@@ -234,7 +291,7 @@ export const NOME_FUNIL: Record<FunilId, string> = {
 /** Resumo de uma linha pro título do card no CRM. */
 export function tituloCardCrm(l: RespostasFunil, nome: string): string {
   const modelo =
-    l.funil === "iphone_boleto" ? rotuloDe(MODELOS_BOLETO, l.respostas.modeloDesejado)
+    l.funil === "iphone_boleto" ? rotuloModeloBoleto(l.respostas.modeloDesejado)
     : l.funil === "quero_meu_iphone" ? rotuloDe(MODELOS_QUERO, l.respostas.modeloDesejado)
     : rotuloDe(MODELOS_TROCA, l.respostas.modeloDesejado);
   return `${NOME_FUNIL[l.funil]} · ${modelo} · ${nome}`;

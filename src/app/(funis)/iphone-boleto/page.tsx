@@ -5,7 +5,7 @@ import { fotosPorModeloBoleto } from "@/services/funis/fotos-modelos";
 export const revalidate = 600;
 
 const titulo = "iPhone no boleto em Araguari | Neotec";
-const descricao = "Conquiste seu iPhone com pagamento mensal: parcelas a partir de R$ 300 e entrada a partir de R$ 600. Análise pelo WhatsApp e retirada na Neotec, em Araguari.";
+const descricao = "Conquiste seu iPhone seminovo com pagamento mensal e caução a partir de R$ 600. Aparelhos testados e revisados, retirada na Neotec, em Araguari.";
 
 export const metadata: Metadata = {
   title: titulo,

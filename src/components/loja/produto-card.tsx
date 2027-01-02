@@ -7,7 +7,8 @@ import { useComparador, MAX_COMPARACAO_ITENS } from "./comparador-context";
 import { useFavoritos } from "./favoritos-context";
 import { BadgesProduto, PrecoComEconomia } from "./badges-e-economia";
 import type { ProdutoLoja } from "@/types";
-import { formatarReais, modeloBoletoPorNome } from "@/config/boleto";
+import { formatarReais, modeloPlanoPorNome } from "@/config/boleto";
+import { useTabelaPlano } from "./plano-mensal-context";
 import { Button } from "@/components/ui/button";
 
 interface ProdutoCardProps {
@@ -17,8 +18,9 @@ interface ProdutoCardProps {
 }
 
 export function ProdutoCard({ produto, maisVendido, ultimasUnidades }: ProdutoCardProps) {
-  // iPhone da tabela do boleto (lacrado ou seminovo) mostra a parcela mensal "a partir de".
-  const boleto = produto.categoria === "iphone" || produto.categoria === "iphone_lacrado" ? modeloBoletoPorNome(produto.nome) : null;
+  // Plano mensal: só iPhone seminovo, com o valor fixo do modelo na tabela do Crediário (regra do dono, 02/01/2027).
+  const tabelaPlano = useTabelaPlano();
+  const boleto = produto.categoria === "iphone" ? modeloPlanoPorNome(tabelaPlano, produto.nome) : null;
   const { idsSelecionados, alternar, estaSelecionado } = useComparador();
   const { ehFavorito, alternar: alternarFavorito } = useFavoritos();
   const selecionado = estaSelecionado(produto.id);
@@ -89,7 +91,7 @@ export function ProdutoCard({ produto, maisVendido, ultimasUnidades }: ProdutoCa
               <span className="text-xs text-muted-foreground">ou em até 12x no cartão</span>
               {boleto && (
                 <span className="mt-0.5 w-fit rounded-md bg-[#8EDB2C]/20 px-1.5 py-0.5 text-[11px] font-semibold text-[#2f6b05]">
-                  ou {formatarReais(boleto.aPartirDe)}/mês no boleto
+                  ou {boleto.parcelas}x de {formatarReais(boleto.parcela)}/mês no boleto
                 </span>
               )}
             </>

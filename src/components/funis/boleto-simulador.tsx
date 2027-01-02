@@ -2,15 +2,15 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { ArrowLeft, ArrowRight, BadgeCheck, Check, ChevronDown, Loader2, MapPin, MessageCircle, ShieldCheck, Smartphone, Store, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { linkWhatsappComercial } from "@/config/whatsapp-comercial";
-import {
-  ENTRADA_MINIMA_BOLETO, MODELOS_BOLETO_DESTAQUE, MODELOS_BOLETO_TABELA, PARCELA_MINIMA_BOLETO, formatarReais, modeloBoleto,
-} from "@/config/boleto";
+import { CAUCAO_MINIMO_PLANO, condicaoPlano, formatarReais, menorParcela, modeloPlano, modelosDestaque } from "@/config/boleto";
+import { useTabelaPlano } from "@/components/loja/plano-mensal-context";
 import { enviarLeadFunilAction } from "@/services/funis/funis.actions";
 import {
-  boletoAtendeRequisito, ENTRADA_BOLETO, formatarTelefoneBR, leadQualificado, mensagemWhatsapp, MENSAGEM_RAPIDA, MENSAGEM_SEM_REQUISITO_BOLETO,
+  boletoAtendeRequisito, caucaoNaoAlcanca, formatarTelefoneBR, leadQualificado, mensagemWhatsapp, MENSAGEM_RAPIDA, MENSAGEM_SEM_REQUISITO_BOLETO,
   MENSAL_BOLETO, normalizarTelefoneBR, NOME_FUNIL, type RespostasFunil,
 } from "@/services/funis/funis";
 import {
@@ -22,7 +22,7 @@ export const APARELHOS_ENTREGUES = "Mais de 50";
 
 const FUNIL = "iphone_boleto" as const;
 const NOME = NOME_FUNIL[FUNIL];
-const ETAPAS = ["Seu iPhone", "Entrada", "Sobre você"] as const;
+const ETAPAS = ["Seu iPhone", "Caução", "Sobre você"] as const;
 
 function sessaoUid(): string | null {
   try { return localStorage.getItem("neotec_sessao_uid"); } catch { return null; }
@@ -59,11 +59,16 @@ function Radio({ ativo }: { ativo: boolean }) {
 
 export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string, string>; modeloInicial?: string | null }) {
   const umaVez = useUmaVez();
-  const inicial = modeloBoleto(modeloInicial)?.valor ?? "";
-  const [destaque, setDestaque] = useState<string>(inicial || MODELOS_BOLETO_DESTAQUE[0]);
+  // Tabela do plano mensal (Crediário): a mesma da IA do WhatsApp. Preço fixo por modelo, só seminovo.
+  const tabela = useTabelaPlano();
+  const destaques = modelosDestaque(tabela);
+  const ehDestaque = (v: string) => destaques.some((d) => d.valor === v);
+  const parcelaMin = menorParcela(tabela);
+  const inicial = modeloPlano(tabela, modeloInicial)?.valor ?? "";
+  const [destaque, setDestaque] = useState<string>(inicial || destaques[0]?.valor || "");
   const [etapa, setEtapa] = useState(0);
   const [modelo, setModelo] = useState(inicial);
-  const [verTodos, setVerTodos] = useState(Boolean(inicial) && !MODELOS_BOLETO_DESTAQUE.includes(inicial as never));
+  const [verTodos, setVerTodos] = useState((Boolean(inicial) && !ehDestaque(inicial)) || destaques.length === 0);
   const [mensal, setMensal] = useState("");
   const [entrada, setEntrada] = useState("");
   const [temUsado, setTemUsado] = useState<boolean | null>(null);
@@ -74,14 +79,15 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
   const [consentimento, setConsentimento] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [bloqueado, setBloqueado] = useState(false);
+  const [semCaucao, setSemCaucao] = useState<ReturnType<typeof caucaoNaoAlcanca>>(null);
   const [enviando, setEnviando] = useState(false);
   const [concluido, setConcluido] = useState<{ whatsappUrl: string } | null>(null);
   const eventId = useMemo(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : ""), []);
   const formRef = useRef<HTMLDivElement>(null);
   const linkRapido = linkWhatsappComercial(MENSAGEM_RAPIDA[FUNIL]);
 
-  const escolhido = modeloBoleto(modelo);
-  const vitrine = modeloBoleto(destaque)!;
+  const escolhido = modeloPlano(tabela, modelo);
+  const vitrine = modeloPlano(tabela, destaque);
   const progresso = concluido ? 100 : Math.round((etapa / ETAPAS.length) * 100);
 
   useEffect(() => {
@@ -111,10 +117,11 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
   function comecarCom(valor: string) {
     iniciou();
     setModelo(valor);
-    if (!MODELOS_BOLETO_DESTAQUE.includes(valor as never)) setVerTodos(true);
+    if (!ehDestaque(valor)) setVerTodos(true);
     setEtapa(0);
     setConcluido(null);
     setBloqueado(false);
+    setSemCaucao(null);
     rolarFormulario();
   }
 
@@ -126,10 +133,15 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
       umaVez("etapa1", () => fbqPadrao("AddToCart", { content_name: escolhido?.rotulo ?? "Outro modelo", content_ids: [modelo], content_type: "product" }));
     }
     if (etapa === 1) {
-      if (!entrada) return setErro("Escolha o valor de entrada.");
+      if (!entrada) return setErro("Informe quanto você tem de caução.");
       if (temUsado === null) return setErro("Conte se você tem um iPhone usado.");
       if (temUsado && !modeloUsado.trim()) return setErro("Informe o modelo do seu iPhone.");
-      if (!boletoAtendeRequisito({ entrada, temUsado, modeloUsado })) {
+      const naoAlcanca = caucaoNaoAlcanca({ entrada, temUsado, modeloDesejado: modelo }, tabela);
+      if (naoAlcanca) {
+        metaPixelCustom("FunilCaucaoBaixo", { funil: FUNIL });
+        return setSemCaucao(naoAlcanca);
+      }
+      if (!boletoAtendeRequisito({ entrada, temUsado, modeloUsado, modeloDesejado: modelo }, tabela)) {
         metaPixelCustom("FunilSemRequisito", { funil: FUNIL });
         return setBloqueado(true);
       }
@@ -164,8 +176,8 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
       atribuicao: { ...atribuicao, fbc, fbp, sessaoUid: sessaoUid(), pagina: window.location.pathname },
     }).catch(() => null);
     setEnviando(false);
-    if (resultado && !resultado.success && /entrada mínima|modelo do iPhone/.test(resultado.error)) return setErro(resultado.error);
-    const whatsappUrl = resultado?.success ? resultado.data.whatsappUrl : linkWhatsappComercial(mensagemWhatsapp(lead, nome.trim()));
+    if (resultado && !resultado.success && /caução|modelo do iPhone/.test(resultado.error)) return setErro(resultado.error);
+    const whatsappUrl = resultado?.success ? resultado.data.whatsappUrl : linkWhatsappComercial(mensagemWhatsapp(lead, nome.trim(), tabela));
     if (resultado?.success) {
       umaVez("lead", () => {
         const qualificado = resultado.data.qualificado || leadQualificado(lead);
@@ -179,17 +191,19 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
     rolarFormulario();
   }
 
-  const modelosVisiveis = verTodos ? MODELOS_BOLETO_TABELA : MODELOS_BOLETO_TABELA.filter((x) => MODELOS_BOLETO_DESTAQUE.includes(x.valor as never));
+  const modelosVisiveis = verTodos ? tabela : destaques;
 
   return (
     <div className="min-h-screen bg-slate-50 pb-28 text-slate-900">
       {/* Topo */}
       <div className="bg-gradient-to-r from-[#8EDB2C] to-[#6cc21a] py-2 text-center text-xs font-bold tracking-wide text-[#0E2A47] sm:text-sm">
-        iPhone no boleto · entrada a partir de {formatarReais(ENTRADA_MINIMA_BOLETO)}
+        iPhone no boleto · {escolhido ? `${escolhido.rotulo}: ${condicaoPlano(escolhido)}` : `caução a partir de ${formatarReais(CAUCAO_MINIMO_PLANO)}`}
       </div>
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0E2A47]/95 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4">
-          <Image src="/logo-neotec.png" alt="Neotec" width={120} height={30} className="h-7 w-auto brightness-0 invert" priority />
+          <Link href="/" aria-label="Neotec: ir para a página inicial">
+            <Image src="/logo-neotec.png" alt="Neotec" width={120} height={30} className="h-7 w-auto brightness-0 invert" priority />
+          </Link>
           <button type="button" onClick={() => comecarCom(modelo || destaque)} className="rounded-full bg-[#8EDB2C] px-4 py-2 text-xs font-bold text-[#0E2A47] shadow-sm transition hover:brightness-105">
             Simular parcela
           </button>
@@ -209,7 +223,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
               Seu próximo iPhone está mais perto do que você imagina!
             </h1>
             <p className="funil-entrada mt-4 max-w-xl text-base text-white/75 sm:text-lg">
-              Conquiste seu iPhone pagando por mês, com entrada a partir de R$ 600. A análise é feita pelo WhatsApp, sem sair de casa, e na loja você vem só para fechar e pegar o aparelho.
+              Conquiste seu iPhone pagando por mês, com caução a partir de {formatarReais(CAUCAO_MINIMO_PLANO)}. Todos os aparelhos do plano são seminovos, testados e revisados pela nossa assistência. A análise é feita pelo WhatsApp, sem sair de casa, e na loja você vem só para fechar e pegar o aparelho.
             </p>
             <p className="funil-entrada mt-5 inline-flex items-center gap-2 text-sm text-white/80">
               <BadgeCheck className="h-5 w-5 text-[#8EDB2C]" aria-hidden /><strong className="text-white">{APARELHOS_ENTREGUES}</strong> aparelhos entregues
@@ -222,25 +236,28 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
             <div className="relative flex gap-4">
               <div className="flex-1">
                 <h2 className="font-display text-2xl font-bold leading-tight">Quanto fica a parcela do seu iPhone?</h2>
-                <p className="mt-3 text-sm text-white/70">{vitrine.rotulo}<br />a partir de</p>
-                <p className="font-display text-5xl font-bold tracking-tight">{formatarReais(vitrine.aPartirDe)}<span className="text-lg font-medium text-white/70">/mês</span></p>
-                <p className="mt-1 text-xs text-white/60">+ entrada a partir de {formatarReais(ENTRADA_MINIMA_BOLETO)}</p>
+                {vitrine ? (
+                  <>
+                    <p className="mt-3 text-sm text-white/70">{vitrine.rotulo}<br />{vitrine.parcelas}x de</p>
+                    <p className="font-display text-5xl font-bold tracking-tight">{formatarReais(vitrine.parcela)}<span className="text-lg font-medium text-white/70">/mês</span></p>
+                    <p className="mt-1 text-xs text-white/60">+ caução de {formatarReais(vitrine.caucao)}</p>
+                  </>
+                ) : (
+                  <p className="mt-3 text-sm text-white/70">Caução a partir de {formatarReais(CAUCAO_MINIMO_PLANO)}. A gente confirma o valor do seu modelo pelo WhatsApp.</p>
+                )}
               </div>
-              {fotos[vitrine.valor] && (
+              {vitrine && fotos[vitrine.valor] && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={fotos[vitrine.valor]} alt={vitrine.rotulo} className="h-32 w-28 shrink-0 self-center rounded-2xl bg-white object-contain p-2 sm:h-40 sm:w-32" />
               )}
             </div>
             <div className="relative mt-5 grid grid-cols-3 gap-2">
-              {MODELOS_BOLETO_DESTAQUE.map((v) => {
-                const x = modeloBoleto(v)!;
-                return (
-                  <button key={v} type="button" onClick={() => setDestaque(v)} aria-pressed={destaque === v}
-                    className={cn("rounded-2xl px-2 py-3 text-xs font-bold transition sm:text-sm", destaque === v ? "bg-white text-[#0E2A47]" : "bg-white/10 text-white hover:bg-white/15")}>
-                    {x.rotulo.replace("iPhone ", "")}
-                  </button>
-                );
-              })}
+              {destaques.map((x) => (
+                <button key={x.valor} type="button" onClick={() => setDestaque(x.valor)} aria-pressed={destaque === x.valor}
+                  className={cn("rounded-2xl px-2 py-3 text-xs font-bold transition sm:text-sm", destaque === x.valor ? "bg-white text-[#0E2A47]" : "bg-white/10 text-white hover:bg-white/15")}>
+                  {x.rotulo.replace("iPhone ", "")}
+                </button>
+              ))}
             </div>
             <button type="button" onClick={() => comecarCom(destaque)}
               className="relative mt-4 flex h-14 w-full items-center justify-between rounded-full bg-gradient-to-r from-[#8EDB2C] to-[#6cc21a] pl-6 pr-2 text-base font-bold text-[#0E2A47] shadow-[0_12px_30px_-10px_rgba(142,219,44,0.8)] transition hover:brightness-105">
@@ -259,7 +276,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
         <div className="funil-marquee flex w-max gap-8 whitespace-nowrap text-sm font-semibold text-[#0E2A47]">
           {[0, 1].map((k) => (
             <div key={k} className="flex gap-8" aria-hidden={k === 1}>
-              {["Pagamento mensal no boleto", `Entrada a partir de ${formatarReais(ENTRADA_MINIMA_BOLETO)}`, "Seu iPhone usado pode virar entrada", "Sem usar o limite do cartão", "Garantia Neotec", "Loja física em Araguari"].map((t) => (
+              {["Pagamento mensal no boleto", `Caução a partir de ${formatarReais(CAUCAO_MINIMO_PLANO)}`, "Só seminovos testados e revisados", "Seu iPhone usado pode entrar no caução", "Sem usar o limite do cartão", "Garantia Neotec", "Loja física em Araguari"].map((t) => (
                 <span key={t} className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[#8EDB2C]" />{t}</span>
               ))}
             </div>
@@ -280,7 +297,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
           <div className="min-w-0 flex-1">
             <p className="text-xs text-slate-500">Simulando parcela de</p>
             <p className="truncate font-display text-lg font-bold text-[#0E2A47]">{escolhido?.rotulo ?? (modelo === "outro" ? "Outro modelo" : "Escolha seu iPhone")}</p>
-            {escolhido && <p className="text-sm font-semibold text-[#3f8a0a]">a partir de {formatarReais(escolhido.aPartirDe)}/mês</p>}
+            {escolhido && <p className="text-sm font-semibold text-[#3f8a0a]">{condicaoPlano(escolhido)}/mês</p>}
           </div>
           <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
             <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" aria-hidden>
@@ -311,9 +328,9 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
               <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#8EDB2C]/20"><Check className="h-7 w-7 text-[#3f7a0a]" aria-hidden /></span>
               {escolhido && (
                 <div className="w-full rounded-2xl bg-[#0E2A47] p-4 text-white">
-                  <p className="text-sm text-white/70">{escolhido.rotulo} no boleto · a partir de</p>
-                  <p className="font-display text-4xl font-bold">{formatarReais(escolhido.aPartirDe)}<span className="text-base font-medium text-white/70">/mês</span></p>
-                  <p className="mt-1 text-xs text-white/60">+ entrada a partir de {formatarReais(ENTRADA_MINIMA_BOLETO)} ou seu iPhone usado</p>
+                  <p className="text-sm text-white/70">{escolhido.rotulo} no boleto · {escolhido.parcelas}x de</p>
+                  <p className="font-display text-4xl font-bold">{formatarReais(escolhido.parcela)}<span className="text-base font-medium text-white/70">/mês</span></p>
+                  <p className="mt-1 text-xs text-white/60">+ caução de {formatarReais(escolhido.caucao)} (seu iPhone usado pode entrar no caução)</p>
                 </div>
               )}
               <p className="text-base text-slate-700">
@@ -324,6 +341,26 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
                 <MessageCircle className="h-5 w-5 shrink-0" aria-hidden />FAZER MINHA ANÁLISE PELO WHATSAPP
               </a>
               <p className="text-xs text-slate-500">Valores de referência. A condição final sai na análise pelo WhatsApp, com a sua autorização — enviar o formulário não significa aprovação.</p>
+            </div>
+          ) : semCaucao ? (
+            <div className="funil-entrada flex flex-col gap-4">
+              <p className="text-base text-slate-700">{semCaucao.mensagem}</p>
+              {semCaucao.cabem.length > 0 && (
+                <div className="flex flex-col gap-2">
+                  {semCaucao.cabem.map((x) => (
+                    <button key={x.valor} type="button" onClick={() => { setModelo(x.valor); setSemCaucao(null); setErro(null); setEtapa(2); rolarFormulario(); }} className={opcaoClasse(false)}>
+                      <span className="flex-1">{x.rotulo}</span>
+                      <span className="text-xs font-semibold text-slate-500">{condicaoPlano(x)}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <button type="button" onClick={() => { setSemCaucao(null); setTemUsado(true); setErro(null); }} className="text-sm font-semibold text-[#0B6FD8] hover:underline">
+                Tenho um iPhone usado pra entrar no caução
+              </button>
+              <button type="button" onClick={() => { setSemCaucao(null); setErro(null); }} className="mx-auto flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-slate-800">
+                <ArrowLeft className="h-4 w-4" aria-hidden />Revisar minhas respostas
+              </button>
             </div>
           ) : bloqueado ? (
             <div className="funil-entrada flex flex-col gap-4 text-center">
@@ -350,7 +387,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
                         <button key={x.valor} type="button" aria-pressed={modelo === x.valor} onClick={() => { iniciou(); setModelo(x.valor); setErro(null); }} className={opcaoClasse(modelo === x.valor)}>
                           <Radio ativo={modelo === x.valor} />
                           <span className="flex-1">{x.rotulo}</span>
-                          <span className="text-xs font-semibold text-slate-500">{formatarReais(x.aPartirDe)}/mês</span>
+                          <span className="text-xs font-semibold text-slate-500">{x.parcelas}x {formatarReais(x.parcela)}</span>
                         </button>
                       ))}
                       {verTodos && (
@@ -374,7 +411,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
                         </button>
                       ))}
                     </div>
-                    <p className="mt-2 text-xs text-slate-500">Parcelas a partir de {formatarReais(PARCELA_MINIMA_BOLETO)}/mês, conforme o modelo.</p>
+                    {parcelaMin && <p className="mt-2 text-xs text-slate-500">Parcelas a partir de {formatarReais(parcelaMin)}/mês, conforme o modelo.</p>}
                   </fieldset>
                 </>
               )}
@@ -382,21 +419,24 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
               {etapa === 1 && (
                 <>
                   <div>
-                    <h2 className="font-display text-2xl font-bold text-[#0E2A47]">Entrada</h2>
-                    <p className="text-sm text-slate-500">Entrada mínima de {formatarReais(ENTRADA_MINIMA_BOLETO)} para qualquer aparelho — ou seu iPhone usado como entrada.</p>
+                    <h2 className="font-display text-2xl font-bold text-[#0E2A47]">Caução</h2>
+                    <p className="text-sm text-slate-500">
+                      {escolhido
+                        ? `O caução do ${escolhido.rotulo} é ${formatarReais(escolhido.caucao)}. Seu iPhone usado pode entrar no caução.`
+                        : `Caução a partir de ${formatarReais(CAUCAO_MINIMO_PLANO)}. Seu iPhone usado pode entrar no caução.`}
+                    </p>
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    <label htmlFor="caucao" className="text-[15px] font-semibold text-[#0E2A47]">Quanto você tem pra dar de caução?</label>
+                    <div className="flex h-14 items-center rounded-2xl border border-slate-300 px-4 focus-within:border-[#0B6FD8] focus-within:ring-2 focus-within:ring-[#0B6FD8]/25">
+                      <span className="mr-2 text-base font-semibold text-slate-500">R$</span>
+                      <input id="caucao" inputMode="numeric" value={entrada ? Number(entrada).toLocaleString("pt-BR") : ""} placeholder="Ex.: 1.600"
+                        onChange={(e) => { setEntrada(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 6)); setErro(null); }}
+                        className="h-full flex-1 bg-transparent text-lg outline-none" />
+                    </div>
                   </div>
                   <fieldset>
-                    <legend className="mb-2 text-[15px] font-semibold text-[#0E2A47]">Quanto você consegue dar de entrada?</legend>
-                    <div className="grid grid-cols-2 gap-2">
-                      {ENTRADA_BOLETO.map((o) => (
-                        <button key={o.valor} type="button" aria-pressed={entrada === o.valor} onClick={() => { setEntrada(o.valor); setErro(null); }} className={cn(opcaoClasse(entrada === o.valor), "text-sm")}>
-                          <Radio ativo={entrada === o.valor} />{o.rotulo}
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
-                  <fieldset>
-                    <legend className="mb-2 text-[15px] font-semibold text-[#0E2A47]">Você possui um iPhone usado para dar como entrada?</legend>
+                    <legend className="mb-2 text-[15px] font-semibold text-[#0E2A47]">Você tem um iPhone usado pra entrar no caução?</legend>
                     <div className="grid grid-cols-2 gap-2">
                       <button type="button" aria-pressed={temUsado === true} onClick={() => { setTemUsado(true); setErro(null); }} className={opcaoClasse(temUsado === true)}><Radio ativo={temUsado === true} />Sim</button>
                       <button type="button" aria-pressed={temUsado === false} onClick={() => { setTemUsado(false); setErro(null); }} className={opcaoClasse(temUsado === false)}><Radio ativo={temUsado === false} />Não</button>
@@ -481,7 +521,7 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
           {[
             ["Simule aqui", "Escolha o modelo e veja a parcela a partir de quanto fica."],
             ["Análise pelo WhatsApp", "Suas respostas já vão na mensagem. Com a sua autorização, o resultado sai no mesmo dia."],
-            ["Fecha na loja", `Você vem só pra fechar e pegar o aparelho. Seu usado é avaliado aqui. Entrada a partir de ${formatarReais(ENTRADA_MINIMA_BOLETO)}.`],
+            ["Fecha na loja", `Você vem só pra fechar e pegar o aparelho. Seu usado é avaliado aqui. Caução a partir de ${formatarReais(CAUCAO_MINIMO_PLANO)}.`],
             ["Pagamento mensal", "Fechou o plano, você paga mês a mês no boleto, sem usar o cartão."],
           ].map(([t, d], i) => (
             <li key={t} className="rounded-3xl border border-slate-200 bg-white p-5">
@@ -499,7 +539,8 @@ export function BoletoSimulador({ fotos, modeloInicial }: { fotos: Record<string
         <div className="mt-5 divide-y divide-slate-200 rounded-3xl border border-slate-200 bg-white">
           {[
             ["Preciso ter cartão de crédito?", "Não. O pagamento é mensal, no boleto, sem usar o limite do cartão."],
-            ["Qual é a entrada mínima?", `${formatarReais(ENTRADA_MINIMA_BOLETO)} para qualquer aparelho. Seu iPhone usado também pode ser a entrada, depois de avaliado na loja.`],
+            ["Qual é o caução?", `A partir de ${formatarReais(CAUCAO_MINIMO_PLANO)}. Cada modelo tem o seu caução, que aparece quando você escolhe o iPhone. Seu iPhone usado também pode entrar no caução, depois de avaliado na loja.`],
+            ["Tem iPhone lacrado nesse plano?", "Não. No plano mensal todos os aparelhos são seminovos, testados e revisados pela nossa assistência, com qualidade Neotec. Lacrado sai à vista ou no cartão."],
             ["Como é a análise?", "Pelo WhatsApp, com a sua autorização, e o resultado sai no mesmo dia. Aqui no site a gente não pede CPF nem documentos."],
             ["Os aparelhos têm garantia?", "Sim. Todo aparelho sai com garantia Neotec, revisado pela nossa assistência técnica."],
             ["Precisa de consulta ao SPC?", "Na locação, não. Onde fica a loja: Araguari - MG. Você vem só para fechar e pegar o aparelho."],

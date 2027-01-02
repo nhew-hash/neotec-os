@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { exigirCargo } from "@/lib/auth/exigir-cargo";
@@ -765,6 +765,7 @@ export async function salvarCondicaoAction(input: unknown): Promise<ActionResult
     const { error } = c.id ? await supabase.from("ci_condicoes").update(linha).eq("id", c.id) : await supabase.from("ci_condicoes").insert(linha);
     if (error) throw new Error(error.code === "23505" ? "Já existe condição ativa para este modelo nesta modalidade." : error.message);
     revalidatePath("/crediario/aparelhos");
+    if (c.modalidade === "neoloc") revalidateTag("tabela-plano-mensal", { expire: 0 }); // o site lê a mesma tabela
     return { success: true, data: undefined };
   } catch (err) {
     return falha(err, "Não foi possível salvar a condição.");
